@@ -4884,11 +4884,94 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             + '<p class="na-hint" style="margin:6px 0 0;">It goes from certifications@mismo.org with the PDF attached and certifications@ copied. '
             + (d.email ? "Filled in from the contact on file" + (d.name ? " (" + esc(d.name) + ")" : "") + "." : "No contact is on file for " + esc(f.org) + ", so type the applicant’s address.") + " Separate several addresses with commas.</p></div>";
     }
+    /* Do Not Invoice, and Remove This Invoice (Jonna, 30 Nov 2026: "vanessa accidentally invoiced phoenix, i'm still
+       waiting to find out what the cost for them will be ... can you remove the invoice, and give us that ability, and also
+       can i get a marker that says do not invoice, talk to JC first"). The hold is invoiceHold on the cycle (who, when,
+       why): every place an invoice is raised or emailed for it says so and refuses, and the Stage notices job sends no
+       invoice or payment reminder for it. Removing an invoice keeps a copy in invoices-removed, sets its PDF aside and
+       marks any Send the Invoice request removed (so nothing more goes, and no weekly payment reminder follows). It does
+       not cancel the order in Aptify, and an invoice already emailed has gone. */
+    function invHoldOf(f) { var m = f && moves[f.row]; return m && m.invoiceHold ? m.invoiceHold : null; }
+    function invHoldSay(h) { return "Talk to " + (h.by || "Jonna") + " first" + (h.note ? ": " + h.note : "."); }
+    function invHoldHTML(f, tight) {
+        var h = invHoldOf(f);
+        if (!h) return "";
+        return '<div class="pc-note bad" style="margin:' + (tight ? "0" : "12px 0 0") + (tight ? ";flex:1 1 100%" : "") + '"><b>Do not invoice.</b> ' + esc(invHoldSay(h))
+            + (tight ? "" : ' <span class="quiet">Held ' + esc(fmt(String(h.at || "").slice(0, 10))) + ".</span>")
+            + (!tight && canWrite ? '<div class="na-acts" style="margin-top:8px"><button class="lc-btn ghost" type="button" data-invholdoff="' + f.row + '">Release the Hold</button></div>' : "") + "</div>";
+    }
+    function invHoldBlock(f) {
+        if (invHoldOf(f)) return invHoldHTML(f);
+        return canWrite ? '<div class="na-acts" style="margin:12px 0 0"><button class="lc-btn ghost" type="button" data-invhold="' + f.row + '">Hold Invoicing</button><span class="na-hint">Marks it Do Not Invoice until you release it.</span></div>' : "";
+    }
+    function invRemoveBlock(f) {
+        var cur = invoices[f.row];
+        if (!canWrite || !cur || cur.paid || !(cur.orderId || cur.amount != null)) return "";
+        return '<div class="na-acts" style="margin:8px 0 0"><button class="lc-btn ghost" type="button" data-invremove="' + f.row + '">Remove This Invoice</button><span class="na-hint">For an invoice raised by mistake. Cancel it in Aptify too.</span></div>';
+    }
+    function invHoldSet(row, on) {
+        var f = byRow(row);
+        if (!f) return;
+        if (!db || !canWrite) { toast("Nothing is being saved — you are signed out, or have view-only access.", "warn"); return; }
+        var who = me && me.name ? me.name : "MISMO", at = (new Date).toISOString(), note = "";
+        if (on) {
+            note = window.prompt("Hold invoicing for " + f.org + " (" + f.program + ")?\n\nEveryone sees: Do not invoice. Talk to " + who + " first. Add why, if you like:", "The fee is not settled yet.");
+            if (note === null) return;
+            note = String(note).trim();
+        } else if (!window.confirm("Release the invoicing hold on " + f.org + "? It can be invoiced again.")) return;
+        moves[f.row] = Object.assign({ state: currentState(f) }, moves[f.row] || {}, { invoiceHold: on ? { at: at, by: who, note: note || null } : null });
+        var entry = { row: f.row, org: f.org, program: f.program, from: "", to: "", kind: "note", reason: null, at: at, by: who,
+            note: on ? "Invoicing held by " + who + (note ? ": " + note : "") + " (do not invoice; talk to " + who + " first)" : "Invoicing hold released by " + who };
+        activity.unshift(entry);
+        persist(f.row, entry);
+        toast(on ? f.org + " is marked Do Not Invoice." : f.org + " can be invoiced again.", "good");
+        renderAll();
+        if (typeof renderPanel === "function") renderPanel();
+    }
+    function invRemove(row) {
+        var f = byRow(row), cur = invoices[row];
+        if (!f || !cur) return;
+        if (!db || !canWrite) { toast("Nothing is being saved — you are signed out, or have view-only access.", "warn"); return; }
+        var st = aiStatus(row);
+        var why = window.prompt("Remove the invoice recorded for " + f.org + " (" + f.program + ")" + (cur.orderId ? ", Aptify order " + cur.orderId : "") + (cur.amount != null ? ", " + money(cur.amount) : "") + "?\n\n"
+            + "The record goes back to having no invoice, its PDF is set aside and no payment reminders go for it. A copy is kept.\n"
+            + "This does not cancel the order in Aptify" + (st.done ? ", and the invoice already emailed (" + st.text.replace(/\.$/, "") + ") has gone" : "") + ".\n\nWhy is it being removed?", "Raised by mistake.");
+        if (why === null) return;
+        var who = me && me.name ? me.name : "MISMO", at = (new Date).toISOString();
+        Promise.resolve(db.doc("invoices-removed/" + String(row) + "-" + at.replace(/[^0-9]/g, "").slice(0, 14)).set(Object.assign({}, cur, { removedAt: at, removedBy: who, removedWhy: String(why).trim() || null }))).catch(onWriteRefused);
+        Promise.resolve(db.doc("invoices/" + String(row)).delete()).catch(onWriteRefused);
+        delete invoices[row]; delete invEdit[row];
+        if (appInv[row]) { Promise.resolve(db.collection(appInvColl(row)).doc("pdf").delete()).catch(onWriteRefused); }
+        appInv[row] = null;
+        Object.keys(aiSends).forEach((function(k) {
+            var v = aiSends[k];
+            if (!v || String(v.row) !== String(row) || v.removed) return;
+            v = Object.assign({}, v, { removed: { at: at, by: who } });
+            aiSends[k] = v;
+            Promise.resolve(db.doc("invoice-sends/" + k).set(v)).catch(onWriteRefused);
+        }));
+        var entry = { row: f.row, org: f.org, program: f.program, from: "", to: "", kind: "invoice", reason: null, at: at, by: who,
+            note: "invoice removed" + (cur.orderId ? ", Aptify order " + cur.orderId : "") + (cur.amount != null ? ", " + money(cur.amount) : "") + (String(why).trim() ? ": " + String(why).trim() : "") };
+        activity.unshift(entry);
+        try { Promise.resolve(db.collection("activity").add(entry)).catch(onWriteRefused); } catch (e) {}
+        toast(f.org + " — invoice removed." + (cur.orderId ? " Cancel order " + cur.orderId + " in Aptify too." : ""), "good");
+        renderAll();
+        if (typeof renderPanel === "function") renderPanel();
+    }
+    document.addEventListener("click", (function(e) {
+        var t = e.target && e.target.closest ? e.target.closest("[data-invhold],[data-invholdoff],[data-invremove]") : null;
+        if (!t) return;
+        e.preventDefault(); e.stopPropagation();
+        if (t.hasAttribute("data-invhold")) invHoldSet(+t.getAttribute("data-invhold"), true);
+        else if (t.hasAttribute("data-invholdoff")) invHoldSet(+t.getAttribute("data-invholdoff"), false);
+        else invRemove(+t.getAttribute("data-invremove"));
+    }));
     /* The drop box on the outside of a new application's card (Jonna, 25 Nov 2026: "can you make these drag and drop
        invoices into the card on the outside like the renewal one does"): drop the Aptify PDF, the order number and total
        are read off it and recorded, and it asks before emailing it to the contact on file. */
     function aiCardActs(f) {
         if (!canWrite) return '<div class="td-acts">' + tdBtn("Open", 'data-tdopen="' + f.row + '"') + "</div>";
+        if (invHoldOf(f)) return '<div class="td-inv">' + invHoldHTML(f, true) + tdBtn("Open", 'data-tdopen="' + f.row + '"', true) + "</div>";
         aiSubscribe();
         var d = aiDefaultTo(f);
         return '<div class="td-inv"><div class="td-drop" data-aidrop="' + f.row + '" data-aicard="1"><span class="td-dz">Drop the invoice PDF here</span>'
@@ -4933,6 +5016,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     function aiTake(row, file, after) {
         var f = byRow(row);
         if (!f) return;
+        if (invHoldOf(f)) { toast(f.org + " — do not invoice. " + invHoldSay(invHoldOf(f)), "warn"); return; }
         if (!db || !canWrite) { toast("Nothing is being saved — you are signed out, or have view-only access.", "warn"); return; }
         aiReadFile(file, (function(rec, info) {
             rec.row = row;
@@ -4976,6 +5060,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     function aiSend(row) {
         var f = byRow(row);
         if (!f) return;
+        if (invHoldOf(f)) { toast(f.org + " — do not invoice. " + invHoldSay(invHoldOf(f)), "warn"); return; }
         if (!appInv[row]) { toast("Drop the invoice PDF first, so it can go with the email.", "warn"); return; }
         /* from a card on the Action Queue there is no address box: the address on file (or the one typed on the record) */
         var inp = document.querySelector('[data-aito="' + row + '"]'), to = aiEmails(inp ? inp.value : aiTo[row] != null ? aiTo[row] : aiDefaultTo(f).email);
@@ -5318,6 +5403,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         var f = byRow(row);
         if (!f || !TD_REM[kind]) return;
         if (!db || !canWrite) { toast("Nothing is being saved — you are signed out, or have view-only access.", "warn"); return; }
+        if (kind === "payment" && invHoldOf(f)) { toast(f.org + " — invoicing is on hold, so no payment reminder. " + invHoldSay(invHoldOf(f)), "warn"); return; }
         if (tdPaused(f) && kind === "booking") { toast(f.program + " is paused, so only payment and agreement reminders go to its companies for now.", "warn"); return; }
         if (kind === "payment" && appInv[row] === undefined) {
             /* the invoice PDF kept on the certification is read first */
@@ -8706,6 +8792,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         }));
         Array.prototype.forEach.call(scope.querySelectorAll("[data-invsave]"), (function(b) {
             b.addEventListener("click", (function() {
+                var hf = byRow(+b.dataset.invsave);
+                if (hf && invHoldOf(hf) && !window.confirm(hf.org + " is marked Do Not Invoice. " + invHoldSay(invHoldOf(hf)) + "\n\nSave this invoice anyway?")) return;
                 saveInvoice(+b.dataset.invsave);
             }));
         }));
@@ -8900,14 +8988,14 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                 + (pe ? (fc ? " " : "") + "<b>Portal opened early</b> by " + esc(pe.by || "MISMO") + " on " + esc(fmt(String(pe.at).slice(0, 10))) + "; the application carries on as usual." : "") + "</div>" : "")
             + (early || comp ? '<div class="pc-note" style="margin:0 0 10px"><b>Not paid yet.</b> ' + (early ? "Start Before Payment opens their portal now so they can start the questionnaire; the application, agreement and payment carry on as usual. " : "") + "Comp the Fee counts it as paid with no invoice, and it moves on now, just as a payment would."
             + '<div class="na-acts" style="margin-top:8px">' + (early ? '<button class="lc-btn" type="button" data-tdearly="' + f.row + '">' + esc(early.label) + "</button>" : "") + (comp ? '<button class="lc-btn ghost" type="button" data-tdcomp="' + f.row + '">Comp the Fee</button>' : "") + "</div></div>" : "");
-        var moveHtml = '<div class="dcard"><div class="dcard-h"><b>Move It Along</b><span>Pick what happened. Anything that needs a reason asks for one.</span></div>' + cycleHoldNote(f) + earlyHtml + (opts ? '<div class="mvs">' + opts + "</div>" : '<div class="pc-note">This is a closed state. Nothing follows it.</div>') + "</div>";
+        var moveHtml = '<div class="dcard"><div class="dcard-h"><b>Move It Along</b><span>Pick what happened. Anything that needs a reason asks for one.</span></div>' + cycleHoldNote(f) + (invHoldOf(f) ? invHoldHTML(f).replace('margin:12px 0 0', 'margin:0 0 10px') : "") + earlyHtml + (opts ? '<div class="mvs">' + opts + "</div>" : '<div class="pc-note">This is a closed state. Nothing follows it.</div>') + "</div>";
         var whoHtml = '<div class="dcard"><div class="dcard-h"><b>Assessor and Notes</b></div>' + '<div class="pc-lab" style="margin-top:0">Assessor</div>' + '<select class="pc-input" data-assessor="' + f.row + '">' + '<option value="">Unassigned</option>' + ASSESSORS.map((function(a) {
             return "<option" + (a === assessorNow ? " selected" : "") + ">" + esc(a) + "</option>";
         })).join("") + "</select>" + '<div class="pc-lab" style="margin-top:12px;">Note</div>' + '<textarea class="pc-input" rows="2" data-note="' + f.row + '" placeholder="What happened, in your words">' + esc(moves[f.row] && moves[f.row].note || "") + "</textarea></div>";
         var certHtml = '<div class="dcard"><div class="dcard-h"><b>Anniversary Date</b></div>' + (c ? '<input class="pc-input" type="date" data-anniv="' + f.row + '" value="' + esc(anniv) + '">' + (c.live && c.headline ? '<div class="pc-note' + (c.graceExhausted ? " bad" : "") + '">' + esc(c.headline) + "</div>" : '<div class="pc-note">Changing this moves a contractual expiry, so it asks for a reason.</div>') : '<div class="pc-note">Set when it is approved: a first certification has no anniversary until then.</div>') + "</div>" + scriptLine(f) + (c ? licPanelHTML(c) : "") + (c ? accountHistory(c) + '<button class="lc-btn ghost full" type="button" data-full="' + esc(certKey(c)) + '">Open the Full Record</button>' : "");
         return {
             overview: followUpBlock(f) + extra + (demoOf(f) ? '<div class="dcard"><div class="dcard-h"><b>Demo</b><span>Scheduled for ' + esc(fmt(demoOf(f))) + ".</span></div></div>" : "") + moveHtml + whoHtml,
-            money: feeLine(f) + invoiceBlock(f) + aiBlock(f),
+            money: feeLine(f) + invHoldBlock(f) + invoiceBlock(f) + invRemoveBlock(f) + (invHoldOf(f) ? "" : aiBlock(f)),
             cert: certHtml,
             company: companyBlock(f.org) + websiteBlock(c)
         };
