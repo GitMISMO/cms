@@ -23,7 +23,7 @@
     data/db-activity.json          the CMS activity log (one line added per decision)
   Deciding needs Edit access to the CMS in People & Access. With View access the page is read only.
 -->
-<script src="/assets/session.js"></script>
+<script src="/assets/session.js"></script><script src="relay-limit.js"></script>
 <script src="embed.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -850,7 +850,19 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     renderRules(); render();
     var target = location.hash.replace('#', ''); if (target && $(target)) $(target).scrollIntoView();
     /* pick up anything new while the page stays open */
-    setInterval(function () { if (document.hidden || document.querySelector('.decide.on') || document.activeElement && /^q-/.test(document.activeElement.id || '')) return; readColl('db-cycle-state').then(function (c) { MOVES = c.docs; render(); }).catch(function () {}); }, 90000);
+    /* CN-117 (Nov 29, 2026): every 2 minutes (3 when nobody has touched the page for 5), nothing while the tab is hidden
+       or reads are paused for GitHub's hourly limit, and one catch-up read when the tab is looked at again */
+    var readAt = Date.now(), touched = Date.now(), hiddenAt = 0;
+    ['pointerdown', 'keydown', 'wheel', 'mousemove'].forEach(function (t) { document.addEventListener(t, function () { touched = Date.now(); }, { passive: true, capture: true }); });
+    function reread(force) {
+      if (document.hidden || document.querySelector('.decide.on') || document.activeElement && /^q-/.test(document.activeElement.id || '')) return;
+      if (window.MISMO_RELAY_LIMIT && window.MISMO_RELAY_LIMIT.paused()) return;
+      if (!force && Date.now() - readAt < (Date.now() - touched > 300000 ? 180000 : 120000) - 5000) return;
+      readAt = Date.now();
+      readColl('db-cycle-state').then(function (c) { MOVES = c.docs; render(); }).catch(function () {});
+    }
+    setInterval(reread, 20000);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { hiddenAt = Date.now(); return; } if (hiddenAt && Date.now() - hiddenAt > 30000) reread(true); });
   }).catch(function (e) {
     if (e && (e.code === 'NO_ACCESS' || e.code === 'SIGNED_OUT')) return;
     $('list').innerHTML = ''; $('list').appendChild(h('div', { class: 'banner bad' }, h('b', { text: 'What is waiting could not be loaded. ' }), String((e && e.message) || e), ' ', h('a', { href: '', text: 'Try again' })));

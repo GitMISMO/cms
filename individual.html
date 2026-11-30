@@ -23,7 +23,7 @@
     data/db-ind-log.json         emails sent and form submissions taken in (read)
   Making changes needs Edit access to the CMS in People & Access. With View access the page is read only.
 -->
-<script src="/assets/session.js"></script>
+<script src="/assets/session.js"></script><script src="relay-limit.js"></script>
 <script src="embed.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2095,10 +2095,19 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     var wantTour = null; try { wantTour = new URLSearchParams(location.search).get('tour'); } catch (e) {}
     if (wantTour && TOURS[wantTour] && !EMBED) setTimeout(function () { tourEngine.start(wantTour); }, 300);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openPid && !TOUR.on) closePanel(); });
-    setInterval(function () {
+    /* CN-117 (Nov 29, 2026): every 2 minutes (3 when nobody has touched the page for 5), nothing while the tab is hidden
+       or reads are paused for GitHub's hourly limit, and one catch-up read when the tab is looked at again */
+    var readAt = Date.now(), touched = Date.now(), hiddenAt = 0;
+    ['pointerdown', 'keydown', 'wheel', 'mousemove'].forEach(function (t) { document.addEventListener(t, function () { touched = Date.now(); }, { passive: true, capture: true }); });
+    function reread(force) {
       if (document.hidden || document.querySelector('.ask') || TOUR.on) return;
+      if (window.MISMO_RELAY_LIMIT && window.MISMO_RELAY_LIMIT.paused()) return;
+      if (!force && Date.now() - readAt < (Date.now() - touched > 300000 ? 180000 : 120000) - 5000) return;
+      readAt = Date.now();
       Promise.all([readColl('db-ind-cycles'), readColl('db-ind-people'), readFile('db-ind-log').catch(function () { return null; })]).then(function (r) { if (r[2]) LOG = r[2]; render(); }).catch(function () {});
-    }, 120000);
+    }
+    setInterval(reread, 20000);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { hiddenAt = Date.now(); return; } if (hiddenAt && Date.now() - hiddenAt > 30000) reread(true); });
   }).catch(function (e) {
     if (e && (e.code === 'NO_ACCESS' || e.code === 'SIGNED_OUT')) return;
     $('view').innerHTML = ''; $('view').appendChild(h('div', { class: 'banner bad' }, h('b', { text: 'The records could not be loaded. ' }), String((e && e.message) || e), ' ', h('a', { href: '', text: 'Try again' })));

@@ -19,7 +19,7 @@
   saved wording for every email from then on and sends each test to the person who asked.
   The page never sends email itself.
 -->
-<script src="/assets/session.js"></script>
+<script src="/assets/session.js"></script><script src="relay-limit.js"></script>
 <script src="embed.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -757,15 +757,18 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   function startPolling() {
     if (pollT) return;
     var tries = 0;
+    /* CN-117 (Nov 29, 2026): every 2 minutes (was 15 seconds) for up to 20 minutes, not while the tab is hidden or
+       reads are paused for GitHub's hourly limit; the test email is sent by a job, so it takes minutes anyway */
     pollT = setInterval(function () {
+      if (document.hidden || (window.MISMO_RELAY_LIMIT && window.MISMO_RELAY_LIMIT.paused())) return;
       tries++;
       readColl('db-stage-tests').then(function (c) {
         TESTS = c.docs;
         (CFG.templates || []).forEach(function (t) { var el = $('test-' + t.id); if (!el) return; var s = testStatus(t.id); el.textContent = ''; if (s) el.appendChild(s); });
         var waiting = Object.keys(TESTS).some(function (k) { return TESTS[k].status === 'requested' && me && TESTS[k].requestedBy === me.email; });
-        if (!waiting || tries > 30) { clearInterval(pollT); pollT = null; }
+        if (!waiting || tries > 10) { clearInterval(pollT); pollT = null; }
       }).catch(function () {});
-    }, 15000);
+    }, 120000);
   }
 
   /* The page's own height for the CMS around it (not the window's, which never shrinks), posted

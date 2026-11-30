@@ -33,6 +33,9 @@ jobs:
       - name: Click through the whole page with empty records
         if: ${{ always() }}
         run: node tests/click-through.js
+      - name: A forced rate limit keeps the change and saves it after (CN-117)
+        if: ${{ always() }}
+        run: node tests/rate-limit.js
 
   # Publish to resources.mismo.org/cms/ only after every check above passed, and only from main.
   # Packaging and publishing are two separate jobs, as in GitHub's own Pages workflow (24 Nov 2026): publishing in the

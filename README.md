@@ -109,6 +109,14 @@ then looked perfect and silently could not save. That is what the build is for.
   newest copy each time it is tried), so a record that sat open never undoes a teammate's change;
   when both people changed the same field, the person saving is asked which to keep.
 - **Access**: Edit may save; View opens read-only and the page shows its own view-only notice.
+- **GitHub's hourly limit** (CN-117, Nov 29, 2026): every MISMO app shares the relay's one GitHub account and its 5,000
+  calls an hour. `relay-limit.js`, loaded by every page here before anything talks to the relay, pauses all relay reads
+  for 5 minutes (or until the reset time given) after a rate-limit answer (429, `RATE_LIMITED`, or "rate limit
+  exceeded"), shared across tabs; a save that hits it is kept, a quiet line says it will save shortly, and it is sent
+  once the pause is over (never taken back). Read timings: the CMS's busy records every 2 minutes (3 when the page has
+  not been touched for 5), the Activity log every 15 (every 2 while it is open), My Approvals and CMSP & AMSP every 2
+  (3 idle), the Playbook's test-email check every 2 minutes for up to 20; nothing while a tab is hidden, one catch-up
+  read when it shows again. `tests/rate-limit.js` forces a 429 and checks the change is kept and saved after.
 
 The build carries these four hooks into every `index.html`, and **refuses to write the file if
 any is missing**:
@@ -135,6 +143,8 @@ Every change is checked before anyone relies on it (`.github/workflows/checks.ym
   dollar figure, empty record keys, the four sign-in and save hooks, lowercase collection ids.
 - `tests/click-through.js`: opens every view and record panel with empty records, at desktop and
   phone width, light and dark, and fails on any script error or a NaN on screen.
+- `tests/rate-limit.js`: a forced 429 on a save keeps the change, pauses reads, shows the quiet line,
+  and saves it after the pause; and the read timings are 2 / 3 / 15 minutes.
 
 The company-name check, and the full click-through with the real records, run in `cms-data`
 (private), because the company list cannot be written down here.

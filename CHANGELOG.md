@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## November 2026
 
+- **Nov 29:** Saves wait out GitHub's hourly limit instead of failing: a change is kept, a quiet line says it will save shortly, and it saves by itself once GitHub is ready. Other people's changes now show every 2 minutes (3 when the page is idle; the Activity log every 15) instead of every minute, never in a hidden tab, and straight away when you come back to it (CN-117).
 - **Nov 26:** The masthead on every CMS page (My Approvals, Help, Sent Emails, the Playbook, CMSP & AMSP, Completions, Scorecards, Portals) now matches the CMS's own: same height, logo box, divider and page name, so the MISMO logo sits in the same spot in every tool. The older December hat code is gone; the shared hat replaces it (CN-053).
 - **Nov 26:** December: the shared santa hat sits on the O of the masthead logo on every CMS page (from the shared sign-in, CN-052); the masthead no longer grows taller in December to make room for the older hat, so nothing on the page moves.
 - **Nov 25:** The browser's Back button works: it goes to the last page you were on in the left menu and closes an open record panel first; it never undoes a change (CN-033).

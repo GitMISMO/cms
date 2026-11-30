@@ -41,8 +41,9 @@
   /* ---------- "some records did not load" (review, 7 Nov 2026) ----------
      27 of the page's 28 record loads showed nothing when they failed, so a dropped connection looked like
      empty or old records. Every failed load now shows here until it succeeds again (the page re-reads
-     every minute, so most clear by themselves). kind: 'base' = read once at the start (only a reload
-     brings it back); 'load' = never loaded; 'stale' = loaded, but has not refreshed for 3 minutes. */
+     every 2 to 3 minutes, so most clear by themselves). kind: 'base' = read once at the start (only a reload
+     brings it back); 'load' = never loaded; 'stale' = loaded, but its last 3 reads failed. A pause for
+     GitHub's hourly limit (relay-limit.js) is not a failure and shows nothing here. */
   var PROBLEMS = {};
   function problem(key, label, kind) { PROBLEMS[key] = { label: label, kind: kind }; drawProblems(); }
   function solved(key) { if (PROBLEMS[key]) { delete PROBLEMS[key]; drawProblems(); } }
@@ -110,7 +111,8 @@
   function callRetry(method, path) {
     function go(n) {
       return call(method, path).then(function (r) {
-        if ((r.status >= 500 || r.status === 429) && n < 2) return wait(n).then(function () { return go(n + 1); });
+        /* a rate-limit answer is not retried: relay-limit.js pauses reads until GitHub's hour resets (CN-117) */
+        if (r.status >= 500 && n < 2) return wait(n).then(function () { return go(n + 1); });
         return r;
       }, function (e) { if (n < 2) return wait(n).then(function () { return go(n + 1); }); throw e; });
     }
@@ -176,7 +178,7 @@
 
   /* ---------- saving without overwriting anyone (November 5, 2026) ----------
      The page saves a whole record each time (a cycle's stage, an invoice, a company's edits), built from
-     what this browser last loaded. The page only re-reads every minute, and not at all while the tab is
+     what this browser last loaded. The page only re-reads every few minutes, and not at all while the tab is
      in the background, so that copy can be hours old. Saving used to write it exactly as it was, and when
      the relay said someone else had saved first, the same old copy was written again on top of theirs.
      So a teammate's change could be quietly undone: a cycle they had approved went back a stage, an
@@ -313,10 +315,12 @@
   function fileOf(name) { return 'db-' + String(name).replace(/[^A-Za-z0-9_-]/g, '_'); }
   function fetchColl(c) {
     return callRetry('GET', '/data/' + fileOf(c.name)).then(function (r) {
+      if (r.status === 429 || (r.status !== 200 && r.status !== 404 && window.MISMO_RELAY_LIMIT && window.MISMO_RELAY_LIMIT.paused())) { var lim = err('unavailable', 'RATE_LIMITED'); lim.limited = true; throw lim; }
       if (r.status !== 200) throw err(r.status === 403 ? 'permission_denied' : 'unavailable', r.json.error || String(r.status));
       var d = r.json.data; c.docs = (d && d.docs) || {}; c.sha = r.json.sha || null;
       c.fails = 0; c.ok = true; c.readAt = Date.now(); solved('coll:' + c.name); return c;
     }, function (e) { throw e; }).catch(function (e) {
+      if (e && e.limited && c.ok) throw e;   /* GitHub's hourly limit: a pause, not a failure; the next read after it catches up */
       c.fails = (c.fails || 0) + 1;
       if (!c.ok) problem('coll:' + c.name, collLabel(c.name), 'load');
       else if (c.fails >= 3) problem('coll:' + c.name, collLabel(c.name), 'stale');
@@ -351,28 +355,42 @@
       if (change(next) === false) { notify(c); return Promise.resolve(); }   /* the page shows what is stored, not what it guessed */
       return call('PUT', '/data/' + fileOf(name), { content: { docs: next }, sha: c.sha }).then(function (r) {
         if (r.status === 200) { c.docs = next; c.sha = r.json.sha || c.sha; notify(c); return; }
-        if (r.status === 409 && tries < 4) return fetchColl(c).then(function () { return attempt(tries + 1); });
+        if (r.status === 409 && tries < 4) return fetchColl(c).then(function () { return attempt(tries + 1); }, keepThrough(function () { return attempt(tries); }));
         if (r.status === 403) throw err('invalid_argument', 'View only: not saved');   /* the page shows its own view-only notice */
         throw err('unavailable', 'Not saved (' + (r.json.error || r.status) + ')');
       });
     }
-    var run = function () { return load(c).then(function () { return attempt(0); }); };
+    /* GitHub's hourly limit (CN-117): a save is never given up for it. Its own read waits out the pause (relay-limit.js
+       keeps the save itself), and the change is merged and sent then. */
+    function keepThrough(again) {
+      return function (e) { var L = window.MISMO_RELAY_LIMIT; if (L && (e && e.limited || L.limited(e))) return L.afterPause(again); throw e; };
+    }
+    var run = function () { return load(c).then(function () { return attempt(0); }, keepThrough(function () { return run(); })); };
     c.queue = c.queue.then(run, run);
     return c.queue;
   }
-  /* other people's changes: re-read what this page is watching every minute while it is open and visible,
-     and straight away when the tab is looked at again (November 5, 2026: a tab left in the background for
-     hours showed hours-old records for up to a minute after coming back) */
-  /* The activity log is the one record that only grows. It is re-read every minute while the Activity screen
-     is showing, and every 5 minutes otherwise (November 8, 2026). */
+  /* Other people's changes: re-read what this page is watching while it is open and visible (CN-117, Nov 29, 2026;
+     it was every minute, and every open tab's reads count against the relay's one GitHub allowance):
+       - the busy records (stages, invoices, company edits, ... everything but the Activity log): every 2 minutes,
+         every 3 when nobody has touched the page for 5 minutes;
+       - the Activity log, the one record that only grows: every 15 minutes, every 2 while the Activity screen is open;
+       - nothing at all while the tab is hidden, and one catch-up read when it is looked at again (November 5, 2026: a
+         tab left in the background for hours showed hours-old records for up to a minute after coming back);
+       - nothing while relay-limit.js has reads paused for GitHub's hourly limit; the first read after it catches up. */
+  var BUSY_MS = 2 * 60 * 1000, IDLE_MS = 3 * 60 * 1000, SLOW_MS = 15 * 60 * 1000, IDLE_AFTER = 5 * 60 * 1000;
   var SLOW = { activity: 'view-activity' };
-  function slowSkip(c) {
-    var v = SLOW[c.name]; if (!v || !c.ok) return false;
-    var el = document.getElementById(v); if (el && el.classList.contains('on')) return false;
-    return Date.now() - (c.readAt || 0) < 5 * 60 * 1000;
+  var touched = Date.now();
+  ['pointerdown', 'keydown', 'wheel', 'touchstart', 'mousemove'].forEach(function (t) { document.addEventListener(t, function () { touched = Date.now(); }, { passive: true, capture: true }); });
+  function every(c) {
+    var v = SLOW[c.name];
+    if (v) { var el = document.getElementById(v); if (!(el && el.classList.contains('on'))) return SLOW_MS; }
+    return Date.now() - touched > IDLE_AFTER ? IDLE_MS : BUSY_MS;
   }
+  function slowSkip(c) { return !!c.ok && Date.now() - (c.readAt || 0) < every(c) - 5000; }
+  window.CMS_READ_TIMES = { busy: BUSY_MS, idle: IDLE_MS, slow: SLOW_MS, every: function (name) { return every(coll(name)); } };
   function refresh(force) {
     if (document.hidden && !force) return;
+    if (!force && window.MISMO_RELAY_LIMIT && window.MISMO_RELAY_LIMIT.paused()) return;
     Object.keys(COLL).forEach(function (n) { var c = COLL[n]; if (!c.subs.length || (!force && slowSkip(c))) return; var was = c.sha, first = !c.ok;
       c.queue = c.queue.then(function () { return fetchColl(c).then(function () { if (c.sha !== was || first) later(c); }); }).catch(function () {}); });
   }
@@ -414,12 +432,22 @@
   }
   document.addEventListener('focusout', function () { setTimeout(release, 400); });
   setInterval(release, 2000);
-  setInterval(refresh, 60000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+  setInterval(refresh, 20000);   /* checks every 20 seconds; each record is read only once it is due (above) */
+  var hiddenAt = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > 30000) catchUp();   /* one catch-up read, not one per glance away */
+  });
+  function catchUp() {
+    if (window.MISMO_RELAY_LIMIT && window.MISMO_RELAY_LIMIT.paused()) return;
+    Object.keys(COLL).forEach(function (n) { var c = COLL[n]; if (!c.subs.length || (c.ok && Date.now() - (c.readAt || 0) < 30000)) return; var was = c.sha;
+      if (SLOW[n] && c.ok && Date.now() - (c.readAt || 0) < SLOW_MS) return;
+      c.queue = c.queue.then(function () { return fetchColl(c).then(function () { if (c.sha !== was) later(c); }); }).catch(function () {}); });
+  }
   /* opening the Activity screen brings the log up to date at once if it was last read a while ago */
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('[data-view="activity"]') : null; if (!b) return;
-    var c = COLL.activity; if (!c || !c.ok || Date.now() - (c.readAt || 0) < 60000) return;
+    var c = COLL.activity; if (!c || !c.ok || Date.now() - (c.readAt || 0) < BUSY_MS) return;
     setTimeout(function () { c.queue = c.queue.then(function () { var was = c.sha; return fetchColl(c).then(function () { if (c.sha !== was) later(c); }); }).catch(function () {}); }, 0);
   });
   /* A save: what this page had before (seen) is taken now, when the page asks, and the change is merged
