@@ -8019,7 +8019,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         /* any other refusal used to pass silently, so the screen showed a change that was never kept
            (1 Nov 2026 stress test). Say so plainly; the change shows until the page is reloaded. */
         if (window.console) console.warn("Save refused:", e);
-        toast("That did not save" + (e && e.message ? " (" + String(e.message).replace(/^Not saved \(|\)$/g, "") + ")" : "") + ". Reload the page and try again; if it keeps happening, tell certifications@mismo.org.", "bad");
+        toast("That did not save. Reload the page and try again; if it keeps happening, tell certifications@mismo.org.", "warn");
     }
     function certFor(f) {
         var want = [ f.org, f.program, f.product || "" ].join("|");
@@ -15909,7 +15909,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         };
         if (!LICENSE_FLOW) {
             licHandOver(req);
-            toast("Recorded, and the request saved to your computer — the DocuSign flow is " + "not connected yet.", "warn");
+            toast("Recorded, and the request saved to your computer. Sending to DocuSign from here is not set up yet.", "info");
             return;
         }
         fetch(LICENSE_FLOW, {
@@ -15923,7 +15923,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             toast("Sent to DocuSign for " + signer.name + ".", "good");
         })).catch((function() {
             licHandOver(req);
-            toast("The flow did not answer — the request has been saved to your computer " + "instead. The record still shows it queued.", "warn");
+            toast("DocuSign could not be reached just now, so the request is saved to your computer instead. " + "The record still shows it queued.", "info");
         }));
     }
     function licHandOver(req) {

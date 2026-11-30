@@ -430,7 +430,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     <div class="prose">
       <p><b>From MISMO Money:</b> each morning it sends the Aptify payments it has loaded. A payment that matches one invoice exactly is recorded and the certification moves on; anything else waits on the Invoices page for a person to Record It.</p>
       <p><b>To MISMO Money:</b> the date each certification was approved, which is when MISMO Money recognizes the revenue and the assessor's fee. Written the first time the approval is seen and never changed.</p>
-      <p>The foot of the CMS menu shows when each last happened. A green dot is current; amber means older than expected (more than three days for payments, thirty for approvals).</p>
+      <p>The foot of the CMS menu shows when each last happened. If payments have not arrived for more than three days, that shows on System Health (Jonna only), not in the menu.</p>
     </div>
   </article>
 
@@ -511,7 +511,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     <div class="prose">
       <p><b>The system checks itself.</b> Every working morning, after the renewal notices, it looks for a job that has failed, the automatic runs having stopped, MISMO Money not sending payments, and records that do not fit together (a certification in assessment with no assessor, an approval with no Mark License record, a company with no contact email). If it finds anything it emails certifications@mismo.org once that day, with a System Health Check subject, in plain words. No email means everything was in order.</p>
       <p><b>Nothing is lost if something is down.</b> If the email flow is down, a renewal notice goes out on the next run within a week, and stage emails are sent once it is back. If two jobs save at the same moment, the second settles it record by record instead of failing.</p>
-      <p><b>GitHub is busy.</b> Every MISMO tool saves through one GitHub account with a limit each hour. If it is reached, a line at the foot of the screen says your change will save shortly: keep the page open and it saves by itself within a few minutes (the page asks before you leave while one is waiting). Other people's changes show every 2 to 3 minutes while the CMS is open, and as soon as you come back to the tab.</p>
+      <p><b>A change that will save in a few minutes.</b> Every MISMO tool saves through one GitHub account with a limit each hour. If it is reached, a line at the foot of the screen says your change will save in a few minutes: keep the page open and it saves by itself (the page asks before you leave while one is waiting). Other people's changes show every 2 to 3 minutes while the CMS is open, and as soon as you come back to the tab.</p>
+      <p><b>System Health</b> (under Setup, shown only to Jonna) lists anything wrong in the background, as a Problem or a Warning with what is wrong, since when and what fixes it: a records file that could not be read, reads that keep failing, the hourly limit being reached, payments from MISMO Money overdue. Staff are not shown pop-ups about these. If records you are looking at have not loaded, one quiet line at the top of the page says so.</p>
       <ul>
         <li><b>An email did not go.</b> Check it was inside business hours, and Sent Emails. A [Held for Review] copy in certifications@mismo.org means its wording is not approved yet, or someone it is meant for has no email on file: add the email on the Companies page and it is released.</li>
         <li><b>A company says its page does not open.</b> Ask for the link exactly as emailed. The renewal and booking pages depend on their Power Automate flows being on.</li>

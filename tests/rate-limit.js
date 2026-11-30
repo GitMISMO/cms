@@ -56,7 +56,8 @@ const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "
   let st = await page.evaluate(() => ({ s: window.__state, paused: MISMO_RELAY_LIMIT.paused(), note: (document.getElementById("relay-limit-note") || {}).textContent || "" }));
   if (st.s !== "pending") problem("during the pause the save should be waiting, but it is " + st.s);
   if (!st.paused) problem("a 429 did not pause relay reads");
-  if (!/save shortly/.test(st.note)) problem("no quiet line while the save waits");
+  if (!/will save in a few minutes/.test(st.note)) problem("no quiet line while the save waits");
+  if (/GitHub|relay|flow|job/i.test(st.note)) problem("the quiet line names something in the background (CN-120): " + st.note);
   const before = calls.get;
   const readDuring = await page.evaluate(() => window.CMS_READ("anything").then(v => v === null ? "null" : "data"));
   if (calls.get !== before) problem("a read during the pause reached the relay");

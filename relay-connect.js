@@ -38,41 +38,119 @@
     'assessor-notes': 'assessor notes', 'assessor-nudges': 'assessor nudges', 'invoice-sends': 'invoice emails', 'script-prep': 'certification scripts', assessments: 'assessments' };
   function collLabel(n) { return COLL_LABEL[n] || String(n).replace(/-/g, ' '); }
 
-  /* ---------- "some records did not load" (review, 7 Nov 2026) ----------
+  /* ---------- System Health (CN-120, Jonna, Nov 30, 2026) ----------
+     Problems in the background (a record file that could not be read, reads that keep failing, GitHub's hourly
+     limit on the relay, MISMO Money's payments overdue) are not shown to staff as pop-ups any more: they alarm
+     people, and Jonna already hears about failed jobs and flows from the Failure Watcher. They are lines on the
+     System Health view instead (Setup in the left nav), each a Problem or a Warning with what is wrong, since when,
+     and what fixes it. The view, and its count in the nav, are shown only to Jonna. */
+  var JONNA = 'jcritchley@mismo.org';
+  function isJonna() { try { var s = RS && RS.current ? RS.current() : null; return !!s && String(s.email || '').toLowerCase() === JONNA; } catch (e) { return false; } }
+  var HEALTH = {};
+  function healthSet(key, level, what, fix) {
+    var was = HEALTH[key];
+    HEALTH[key] = { level: level, what: what, fix: fix, since: was && was.level === level ? was.since : Date.now() };
+    drawHealth();
+  }
+  function healthClear(key) { if (HEALTH[key]) { delete HEALTH[key]; drawHealth(); } }
+  window.CMS_HEALTH = { set: healthSet, clear: healthClear, list: function () { return clone(HEALTH); }, jonna: isJonna };
+  var OK_ROWS = {};   /* what is working, for the same view: key -> text */
+  function healthWhen(t) {
+    try { return new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }) + ' ET'; } catch (e) { return ''; }
+  }
+  function drawHealth() {
+    try {
+      var keys = Object.keys(HEALTH), n = keys.length;
+      var pip = document.getElementById('pip-health');
+      if (pip) { pip.textContent = n ? String(n) : ''; pip.classList.toggle('zero', !n); pip.classList.toggle('bad', keys.some(function (k) { return HEALTH[k].level === 'problem'; })); }
+      var body = document.getElementById('health-body');
+      if (!body) return;
+      keys.sort(function (a, b) { var x = HEALTH[a], y = HEALTH[b]; return (x.level === y.level ? 0 : x.level === 'problem' ? -1 : 1) || x.since - y.since; });
+      var rows = keys.map(function (k) {
+        var h = HEALTH[k];
+        return '<div class="hl-row hl-' + h.level + '"><span class="hl-tag">' + (h.level === 'problem' ? 'Problem' : 'Warning') + '</span><div><b>' + esc(h.what) + '</b>' +
+          '<small>Since ' + esc(healthWhen(h.since)) + '. ' + esc(h.fix) + '</small></div></div>';
+      });
+      Object.keys(OK_ROWS).forEach(function (k) { if (!HEALTH[k]) rows.push('<div class="hl-row hl-ok"><span class="hl-tag">Working</span><div><b>' + esc(OK_ROWS[k]) + '</b></div></div>'); });
+      body.innerHTML = (n ? '' : '<p class="hl-none">Nothing needs attention.</p>') + rows.join('') +
+        '<p class="hl-foot">Checked from this browser, ' + esc(healthWhen(Date.now())) + '. Failed GitHub jobs and Power Automate runs also reach you from the Failure Watcher.</p>';
+    } catch (e) { if (window.console) console.error('System Health:', e); }
+  }
+  function addHealthView() {
+    try {
+      if (!isJonna() || document.getElementById('view-health')) return;
+      var nav = document.getElementById('mismonav'), anchor = document.getElementById('view-activity');
+      if (!nav || !anchor) return;
+      var st = document.createElement('style');
+      st.textContent = '#view-health .hl-row{display:flex;gap:12px;align-items:flex-start;padding:11px 14px;border:1px solid var(--border,#d8e2ea);border-left-width:3px;border-radius:7px;margin:0 0 8px;background:var(--surface,#fff)}'
+        + '#view-health .hl-problem{border-left-color:var(--bad,#b42318)}#view-health .hl-warning{border-left-color:var(--warn,#a2701a)}#view-health .hl-ok{border-left-color:var(--good,#2f8a5f)}'
+        + '#view-health .hl-tag{flex:0 0 72px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2,#3b5568);padding-top:2px}'
+        + '#view-health .hl-row b{display:block;font-weight:600;color:var(--ink,#0d314c)}#view-health .hl-row small{display:block;margin-top:3px;font-size:12.5px;color:var(--ink-2,#3b5568);line-height:1.45}'
+        + '#view-health .hl-none,#view-health .hl-foot{font-size:13px;color:var(--ink-2,#3b5568)}#view-health .hl-foot{margin-top:14px;font-size:12px}'
+        + '.navlink .pip#pip-health.bad{background:var(--bad,#b42318);color:#fff}';
+      document.head.appendChild(st);
+      var btn = document.createElement('button');
+      btn.className = 'navlink'; btn.type = 'button'; btn.setAttribute('data-view', 'health'); btn.title = 'System Health (only you see this)';
+      btn.innerHTML = '<span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-5 4 10 2.5-5H21"/></svg></span><span class="nl">System Health</span><span class="pip zero" id="pip-health"></span>';
+      nav.appendChild(btn);
+      var sec = document.createElement('section');
+      sec.className = 'view'; sec.id = 'view-health';
+      sec.innerHTML = '<div class="phead"><div><h2>System Health</h2><p class="psub">Problems in the background that staff are not shown: what is wrong, since when, and what fixes it. Only you see this page.</p></div></div><div id="health-body"></div>';
+      anchor.parentNode.insertBefore(sec, anchor.nextSibling);
+      btn.addEventListener('click', function () { if (window.__showView) window.__showView('health'); drawHealth(); try { history.replaceState(null, '', '#health'); } catch (x) {} });
+      drawHealth();
+    } catch (e) { if (window.console) console.error('System Health view:', e); }
+  }
+  /* GitHub's hourly limit on the relay (relay-limit.js): a Warning while reads are paused */
+  var limitSeen = false;
+  setInterval(function () {
+    var L = window.MISMO_RELAY_LIMIT; if (!L) return;
+    if (L.paused()) {
+      var at = L.until ? L.until() : 0;
+      healthSet('limit', 'warning', 'GitHub\u2019s hourly limit for the relay was reached, so reads are paused' + (at ? ' until about ' + healthWhen(at) : '') + '.',
+        'Nothing to do: reads start again by themselves, and any save made meanwhile is kept and sent then. If this happens often, the relay\u2019s reads need cutting (CN-014).');
+      limitSeen = true;
+    } else if (limitSeen) { limitSeen = false; healthClear('limit'); }
+  }, 10000);
+
+  /* ---------- records that did not load (review, 7 Nov 2026; CN-120, Nov 30, 2026) ----------
      27 of the page's 28 record loads showed nothing when they failed, so a dropped connection looked like
-     empty or old records. Every failed load now shows here until it succeeds again (the page re-reads
-     every 2 to 3 minutes, so most clear by themselves). kind: 'base' = read once at the start (only a reload
-     brings it back); 'load' = never loaded; 'stale' = loaded, but its last 3 reads failed. A pause for
-     GitHub's hourly limit (relay-limit.js) is not a failure and shows nothing here. */
+     empty or old records. kind: 'base' = read once at the start (only a reload brings it back); 'load' = never
+     loaded; 'stale' = loaded, but its last 3 reads failed. Every one is a line on System Health. Staff see one
+     calm line in the page only when what they are looking at is missing something (base, load), never for a
+     background re-read that failed (stale), and never as a pop-up. A pause for GitHub's hourly limit
+     (relay-limit.js) is not a failure here. */
   var PROBLEMS = {};
-  function problem(key, label, kind) { PROBLEMS[key] = { label: label, kind: kind }; drawProblems(); }
-  function solved(key) { if (PROBLEMS[key]) { delete PROBLEMS[key]; drawProblems(); } }
+  function problem(key, label, kind) {
+    PROBLEMS[key] = { label: label, kind: kind };
+    var file = key.indexOf('coll:') === 0 ? 'data/' + fileOf(key.slice(5)) + '.json' : key === 'file:questionnaires' ? 'data/frame-questionnaire.json and data/emortgage-questionnaires.json' : key.indexOf('file:') === 0 ? 'data/' + key.slice(5) + '.json' : key;
+    if (kind === 'stale') healthSet('read:' + key, 'warning', 'The last 3 reads of ' + label + ' failed, so other people\u2019s changes to it may not show.',
+      'It clears by itself on the next good read. If it stays, check the relay answers and ' + file + ' in cms-data.');
+    else healthSet('read:' + key, 'problem', 'Could not read ' + label + (kind === 'base' ? ' when the page opened' : '') + ', so the page is showing without it.',
+      (kind === 'base' ? 'A reload reads it again. ' : 'It clears by itself on the next good read. ') + 'If it keeps happening, check the relay answers and ' + file + ' in cms-data is readable.');
+    drawProblems();
+  }
+  function solved(key) { healthClear('read:' + key); if (PROBLEMS[key]) { delete PROBLEMS[key]; drawProblems(); } }
   function drawProblems() {
     try {
-      var keys = Object.keys(PROBLEMS), box = document.getElementById('rc-problems');
+      var keys = Object.keys(PROBLEMS).filter(function (k) { return PROBLEMS[k].kind !== 'stale'; }), box = document.getElementById('rc-problems');
       if (!keys.length) { if (box) box.remove(); return; }
-      if (!document.body) return;
+      var at = document.getElementById('conn-banner');
+      if (!at || !at.parentNode) return;
       if (!box) {
-        box = document.createElement('div'); box.id = 'rc-problems'; box.setAttribute('role', 'alert');
-        box.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:7000;width:min(640px,calc(100vw - 32px));box-sizing:border-box;' +
-          'padding:12px 14px;border-radius:8px;border-left:4px solid #b42318;background:#fdecea;color:#5c1410;font:14px/1.45 "Libre Franklin",system-ui,sans-serif;box-shadow:0 6px 24px rgba(13,49,76,.18)';
-        document.body.appendChild(box);
+        box = document.createElement('div'); box.id = 'rc-problems'; box.setAttribute('role', 'status');
+        box.style.cssText = 'margin:0 0 14px;padding:9px 12px;border-radius:6px;font-size:13px;line-height:1.45;border-left:3px solid var(--sky,#74bfeb);background:var(--surface-2,#f6fafd);color:var(--ink,#0d314c)';
+        at.parentNode.insertBefore(box, at.nextSibling);
       }
-      var base = keys.filter(function (k) { return PROBLEMS[k].kind === 'base'; }), load = keys.filter(function (k) { return PROBLEMS[k].kind === 'load'; }),
-          stale = keys.filter(function (k) { return PROBLEMS[k].kind === 'stale'; });
-      var names = function (ks) { return ks.map(function (k) { return PROBLEMS[k].label; }).join(', '); };
-      var lines = [];
-      if (base.length || load.length) lines.push('<b>Some records did not load:</b> ' + esc(names(base.concat(load))) + '. What you see may be missing them.');
-      if (stale.length) lines.push('<b>Not updated for a few minutes:</b> ' + esc(names(stale)) + '. Other people\u2019s changes may not show yet.');
-      box.innerHTML = lines.join('<br>') + '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">' +
-        (base.length ? '<button type="button" data-rc="reload" style="' + BTN + '">Reload the Page</button>' : '<button type="button" data-rc="retry" style="' + BTN + '">Try Again Now</button>') +
-        '<span style="align-self:center;font-size:12.5px;opacity:.85">' + (base.length ? 'Anything already saved is safe.' : 'This clears by itself once the connection is back.') + '</span></div>';
+      var base = keys.some(function (k) { return PROBLEMS[k].kind === 'base'; });
+      box.innerHTML = 'Some records have not loaded yet (' + esc(keys.map(function (k) { return PROBLEMS[k].label; }).join(', ')) + '), so this page may be missing them. ' +
+        (base ? '<a href="#" data-rc="reload">Reload the page</a> to try again; anything already saved is safe.' : 'They show by themselves once they load, or <a href="#" data-rc="retry">try again now</a>.');
     } catch (e) { if (window.console) console.error('Load notice:', e); }
   }
-  var BTN = 'font:600 13px inherit;padding:6px 12px;border-radius:4px;border:1px solid #b42318;background:#fff;color:#5c1410;cursor:pointer';
   function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   document.addEventListener('click', function (ev) {
     var b = ev.target && ev.target.closest && ev.target.closest('#rc-problems [data-rc]'); if (!b) return;
+    ev.preventDefault();
     if (b.getAttribute('data-rc') === 'reload') location.reload(); else refresh(true);
   });
 
@@ -318,7 +396,7 @@
       if (r.status === 429 || (r.status !== 200 && r.status !== 404 && window.MISMO_RELAY_LIMIT && window.MISMO_RELAY_LIMIT.paused())) { var lim = err('unavailable', 'RATE_LIMITED'); lim.limited = true; throw lim; }
       if (r.status !== 200) throw err(r.status === 403 ? 'permission_denied' : 'unavailable', r.json.error || String(r.status));
       var d = r.json.data; c.docs = (d && d.docs) || {}; c.sha = r.json.sha || null;
-      c.fails = 0; c.ok = true; c.readAt = Date.now(); solved('coll:' + c.name); return c;
+      c.fails = 0; c.ok = true; c.readAt = Date.now(); solved('coll:' + c.name); if (!OK_ROWS.records) { OK_ROWS.records = 'Records are being read through the relay.'; drawHealth(); } return c;
     }, function (e) { throw e; }).catch(function (e) {
       if (e && e.limited && c.ok) throw e;   /* GitHub's hourly limit: a pause, not a failure; the next read after it catches up */
       c.fails = (c.fails || 0) + 1;
@@ -576,7 +654,7 @@
     /* Forms left the nav (Jonna, 21 Nov 2026: "remove forms, it won't be needed anymore"): the applications are on
        Portals and the certification scripts are built automatically in the Assessor Portal. The view itself is kept. */
     /* Lifecycle joined Programs (22 Nov 2026, Jonna: "programs and lifecycle, they're together and the same") */
-    { label: 'Setup', items: ['programs', 'pricing', 'playbook'] },
+    { label: 'Setup', items: ['programs', 'pricing', 'playbook', 'health'] },   /* System Health: Jonna only (CN-120) */
     { label: 'Help', items: ['help'] }
   ];
   var HIDDEN = ['forms', 'lifecycle'];   /* the Migration screen ('load') was removed, 8 Nov 2026; Forms left the nav 21 Nov 2026 */
@@ -667,9 +745,16 @@
         var row = document.getElementById(id); if (!row) return;
         var t = iso ? when(iso) : null;
         var age = iso ? (Date.now() - new Date(iso).getTime()) / 864e5 : null;
-        row.querySelector('.ms-dot').className = 'ms-dot' + (!t ? ' none' : age > staleDays ? ' old' : '');
+        /* overdue is a System Health line (CN-120), not an amber dot for everyone: the dot turns amber only for Jonna */
+        row.querySelector('.ms-dot').className = 'ms-dot' + (!t ? ' none' : age > staleDays ? (isJonna() ? ' old' : ' none') : '');
         row.querySelector('.ms-t').textContent = label + ': ' + (t || 'nothing yet') + (extra ? ' (' + extra + ')' : '');
-        row.title = label + ' ' + (t || 'nothing yet') + (extra ? ', ' + extra : '') + (age > staleDays ? '. Older than expected.' : '');
+        row.title = label + ' ' + (t || 'nothing yet') + (extra ? ', ' + extra : '');
+        if (id === 'ms-in') {
+          if (t && age > staleDays) healthSet('money-in', 'problem', 'No payments from MISMO Money since ' + t + ' (they normally arrive at least every ' + staleDays + ' days).',
+            'Check MISMO Money\u2019s payments hand-off, data/mismo-money-paid.json in cms-data: until it arrives, payments are not matched to invoices here.');
+          else if (!t) healthSet('money-in', 'warning', 'Could not tell when payments last arrived from MISMO Money.', 'Check data/mismo-money-paid.json in cms-data is there and readable.');
+          else { healthClear('money-in'); OK_ROWS['money-in'] = 'Payments from MISMO Money last arrived ' + t + '.'; drawHealth(); }
+        }
       };
       call('GET', '/data/mismo-money-paid').then(function (r) {
         var d = r.json && r.json.data || {};
@@ -817,6 +902,7 @@
     s.textContent = app.textContent; document.body.appendChild(s);
     addSentEmailsTab();
     addEmbedViews();
+    addHealthView();
     organizeNav();
     hideZeroCounts();
     wireBack();

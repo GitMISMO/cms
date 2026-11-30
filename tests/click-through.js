@@ -24,12 +24,13 @@ async function backJs() {
   return BACK;
 }
 /* The page from this repository; the shared sign-in, the shared Back helper and the relay stood in for. */
-async function serve(page, records) {
+async function serve(page, records, opts) {
+  opts = opts || {};
   await page.route("**/*", async route => {
     const u = new URL(route.request().url());
     if (u.hostname === "resources.mismo.org") {
       if (u.pathname === "/assets/session.js") return route.fulfill({ contentType: "application/javascript", body:
-        "window.ResourcesSession={token:()=>'t',canEdit:()=>false,current:()=>({name:'Test Person',email:'test@mismo.org'}),requireAccess:()=>Promise.resolve(),mount:()=>{}};" });
+        "window.ResourcesSession={token:()=>'t',canEdit:()=>false,current:()=>({name:'Test Person',email:'" + (opts.email || "test@mismo.org") + "'}),requireAccess:()=>Promise.resolve(),mount:()=>{}};" });
       if (u.pathname === "/assets/back.js") return route.fulfill({ contentType: "application/javascript", body: await backJs() });
       if (u.pathname.startsWith("/cms/")) {
         let f = path.join(ROOT, u.pathname.slice(5) || "index.html");
@@ -39,6 +40,8 @@ async function serve(page, records) {
       return route.fulfill({ status: 404, body: "" });
     }
     if (/lambda-url\.[\w-]+\.on\.aws$/.test(u.hostname)) {
+      if (opts.fail && opts.fail.test(u.pathname)) return route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"TEST_FAIL"}' });
+      if (opts.files) for (const k of Object.keys(opts.files)) if (u.pathname.endsWith("/data/" + k)) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ data: opts.files[k], sha: null }) });
       if (route.request().method() !== "GET") return route.fulfill({ status: 403, contentType: "application/json", body: '{"error":"VIEW_ONLY"}' });
       if (/\/file\/portal-data\.json$/.test(u.pathname)) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ content: Buffer.from(records).toString("base64") }) });
       if (/\/data\/db-/.test(u.pathname)) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { docs: {} }, sha: null }) });
@@ -125,6 +128,47 @@ async function serve(page, records) {
     }
     steps++;
     if (errs.length) { failures += errs.length; errs.forEach(e => console.log("PROBLEM  Back button: " + e)); }
+    await ctx.close();
+  }
+  /* Background problems are never pop-ups (CN-120, Jonna, Nov 30, 2026): with the price list failing to load and
+     MISMO Money's payments ten days old, staff see no alert, no System Health and no amber dot, only one quiet line
+     in the page; Jonna sees System Health under Setup with a count, a Problem line for each. */
+  for (const who of ["staff", "jonna"]) {
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on("pageerror", e => errs.push("script error: " + e.message));
+    const old = new Date(Date.now() - 10 * 864e5).toISOString();
+    await serve(page, "{}", { email: who === "jonna" ? "jcritchley@mismo.org" : "staff.person@mismo.org", fail: /\/data\/pricing$/, files: { "mismo-money-paid": { writtenAt: old } } });
+    await page.goto("https://resources.mismo.org/cms/");
+    await page.waitForSelector("#cms-cover", { state: "detached", timeout: 40000 }).catch(() => errs.push("the page never finished loading"));
+    await page.waitForTimeout(1500);
+    const problem = msg => { failures++; console.log("PROBLEM  System Health (" + who + "): " + msg); };
+    const st = await page.evaluate(() => {
+      const box = document.getElementById("rc-problems");
+      return { alerts: [...document.querySelectorAll('[role="alert"]')].filter(x => x.offsetParent && x.textContent.trim()).map(x => x.textContent.slice(0, 80)),
+        fixed: [...document.querySelectorAll("body *")].filter(x => getComputedStyle(x).position === "fixed" && x.offsetParent !== undefined && /load|read|fail|flow|job|feed|overdue|older/i.test(x.textContent || "") && x.getBoundingClientRect().height > 0 && !x.closest("nav,header,.sidenav,.side-foot,#drawer,.mast")).map(x => (x.id || x.className) + ": " + x.textContent.slice(0, 60)),
+        line: box ? box.textContent : "", inMain: !!(box && box.closest("main")),
+        nav: !!document.querySelector('#mismonav .navlink[data-view="health"]'), amber: !!document.querySelector("#money-sync .ms-dot.old"),
+        pip: (document.getElementById("pip-health") || {}).textContent || "" };
+    });
+    if (st.alerts.length) problem("an alert is showing: " + st.alerts.join(" | "));
+    if (st.fixed.length) problem("a pop-up about a background problem is showing: " + st.fixed.join(" | "));
+    if (!/price list/.test(st.line) || !st.inMain) problem("the quiet line about the missing price list should be in the page: " + JSON.stringify(st.line));
+    if (/GitHub|flow|job|feed/i.test(st.line)) problem("the line names something in the background: " + st.line);
+    if (who === "staff") {
+      if (st.nav) problem("System Health is in the nav for someone who is not Jonna");
+      if (st.amber) problem("the MISMO Money dot is amber for staff");
+    } else {
+      if (!st.nav) problem("System Health is not in the nav for Jonna");
+      if (!(Number(st.pip) >= 2)) problem("the System Health count should be at least 2, is " + JSON.stringify(st.pip));
+      await page.click('#mismonav .navlink[data-view="health"]'); await page.waitForTimeout(400);
+      const body = await page.evaluate(() => { const v = document.getElementById("view-health"); return v && v.classList.contains("on") ? v.innerText : ""; });
+      if (!/Problem[\s\S]*price list/.test(body)) problem("no Problem line for the price list: " + body.slice(0, 300));
+      if (!/MISMO Money/.test(body) || !/Since /.test(body)) problem("no Problem line, with since when, for MISMO Money's payments: " + body.slice(0, 300));
+    }
+    steps++;
+    if (errs.length) { failures += errs.length; errs.forEach(e => console.log("PROBLEM  System Health (" + who + "): " + e)); }
     await ctx.close();
   }
   await browser.close();
