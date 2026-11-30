@@ -5614,6 +5614,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     function tdNeedsAppInvoice(f) {
         if (!f || String(f.kind || "initial") !== "initial" || TD_APPINV_STATES.indexOf(currentState(f)) < 0) return false;
         if (/waiv|not applicable/i.test(String(f.paymentStatus || "") + " " + String(f.invoiceNumber || ""))) return false;
+        if (moves[f.row] && moves[f.row].invoiceHold) return false;   /* Do Not Invoice: nothing to raise until it is released */
         var i = null; try { i = invoiceOf(f); } catch (e) {}
         return !(i && (i.orderId || i.amount != null));
     }
