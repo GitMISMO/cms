@@ -7928,7 +7928,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         $("d-sub").textContent = f.program + (f.product ? " · " + f.product : "") + " · " + kindLabel(f);
         var parts = cardParts(f), inv0 = invoiceOf(f), co0 = orgOf(f.org), empt0 = ORG_FIELDS.filter(function(x) { return !x.optional && !co0[x.k]; }).length;
         dHero(f.org, [ { t: f.program }, f.product && f.product !== f.program ? { t: f.product } : null, { t: kindLabel(f) }, c && c.anniversary ? { t: "Renews " + fmt(c.anniversary), tone: renewalTone(c) } : null ]);
-        $("d-body").innerHTML = (panel.back && panel.back.kind === "invoices" ? "" : panel.back || panel.phase ? '<button class="dback" type="button" id="d-back">← Back to ' + esc(panel.back ? panel.back.name : panel.phase) + "</button>" : "") + cjStepper(f) + dNext(f) + dTabs("rec:" + f.row, [ [ "overview", "Overview", "", qnBlock(f) + agBlock(f) + parts.overview ], [ "money", "Money", inv0 && inv0.paid === false ? "unpaid" : "", parts.money, "warn" ], [ "cert", "The Certification", "", parts.cert ], [ "company", "The Company", empt0 ? empt0 + " empty" : "", parts.company, "warn" ] ]);
+        $("d-body").innerHTML = (panel.back && panel.back.kind === "invoices" ? "" : panel.back || panel.phase ? '<button class="dback" type="button" id="d-back">← Back to ' + esc(panel.back ? panel.back.name : panel.phase) + "</button>" : "") + cjStepper(f) + dNext(f) + dTabs("rec:" + f.row, [ [ "overview", "Overview", "", qnBlock(f) + agBlock(f) + parts.overview ], [ "money", "Money", tdFeeComped(f) ? "comped" : inv0 && inv0.paid === false ? "unpaid" : "", parts.money, tdFeeComped(f) ? "good" : "warn" ], [ "cert", "The Certification", "", parts.cert ], [ "company", "The Company", empt0 ? empt0 + " empty" : "", parts.company, "warn" ] ]);
         wireHistory($("d-body"));
         if ($("d-back")) $("d-back").addEventListener("click", (function() {
             if (panel.back && panel.back.kind === "queue") openPanelQueue(panel.back.group); else if (panel.back && panel.back.kind === "stat") openPanelStat(panel.back.stat); else if (panel.back && panel.back.kind === "firm") openPanelFirm(panel.back.name); else openPanelList(panel.phase);
@@ -8915,6 +8915,14 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         var p = expectedPrice(f.program, f.kind, f.size);
         var actual = f.cost != null || f.expense != null;
         var out = '<div class="pc-lab" style="margin-top:12px;">Cost, Expense and Revenue</div>';
+        /* A comped fee is kept on the record so it can be tracked (Jonna, 1 Dec 2026): nothing is owed and
+           nothing is earned, and the fee that was waived is shown beside it. */
+        var fcx = tdFeeComped(f);
+        if (fcx) {
+            var waived = f.cost != null ? f.cost : p && !p.unknownTier && p.amount != null ? p.amount : null;
+            return out + '<div class="pc-money">' + "<div><span>Total Cost</span><b>" + money(0) + "</b></div>" + "<div><span>Expense</span><b>" + money(0) + "</b></div>" + '<div class="rev"><span>Revenue</span><b>' + money(0) + "</b></div>" + "</div>"
+                + '<div class="pc-note"><b>Fee comped</b> by ' + esc(fcx.by || "MISMO") + " on " + esc(fmt(String(fcx.at || "").slice(0, 10))) + ": no invoice, nothing owed." + (waived != null ? " Fee waived: " + money(waived) + "." : "") + "</div>";
+        }
         if (actual) {
             var rev = f.revenue != null ? f.revenue : (f.cost || 0) - (f.expense || 0);
             out += '<div class="pc-money">' + "<div><span>Total Cost</span><b>" + money0(f.cost) + "</b></div>" + "<div><span>Expense</span><b>" + money0(f.expense) + "</b></div>" + '<div class="rev"><span>Revenue</span><b>' + money(rev) + "</b></div>" + "</div>";
