@@ -3,6 +3,10 @@
 One line for each change people would notice, newest first. Add a line here with every change to the CMS.
 Earlier changes are in the repository's commit history.
 
+## December 2026
+
+- **Dec 1:** AI Governance submissions have their own page (ai-governance.html), opened from the record's Move It Along card and the engagement in the Assessor Portal: the product, the documents (received or only listed), each use case's quick questions and answers with where each answer came from, and the assessor's rating and note for each requirement, which save as they go. Read after sign-in from cms-data; nothing on it sends an email.
+
 ## November 2026
 
 - **Nov 30:** Hold Invoicing marks a certification Do Not Invoice (who to talk to first, and why) everywhere it could be invoiced; Remove This Invoice takes off an invoice raised by mistake, keeping a copy.
