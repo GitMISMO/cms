@@ -5,6 +5,8 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 1:** The right-hand panel stays wide when you pick something else while it is open (a certification inside a company record, or another row) instead of snapping back to the narrow width. The width button draws it back in.
+- **Dec 1:** A review MISMO holds as the assessor (Review Scheduled, for AI Governance and Consultant) now shows under With You in MISMO's Assessor Portal, with its next step, instead of under Coming to You.
 - **Dec 1:** AI Governance submissions have their own page (ai-governance.html), opened from the record's Move It Along card and the engagement in the Assessor Portal: the product, the documents (received or only listed), each use case's quick questions and answers with where each answer came from, and the assessor's rating and note for each requirement, which save as they go. Read after sign-in from cms-data; nothing on it sends an email.
 
 ## November 2026
