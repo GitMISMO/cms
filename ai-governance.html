@@ -579,19 +579,19 @@ function stepDocs(){
   var counts = {}; AREAS.forEach(function(a){ counts[a.code] = 0; }); S.docs.forEach(function(d){ if (counts[d.area] != null) counts[d.area]++; });
   var filt = S.docFilter || "";
   var list = S.docs.filter(function(d){ return !filt || d.area === filt; });
-  var h = '<section class="panel"><div class="ph"><div><h2>Documents</h2><p>Every file in their package, sorted into the control area it covers. Files marked not received are listed by name only.</p></div></div><div class="pb">' +
+  var h = '<section class="panel"><div class="ph"><div><h2>Documents</h2><p>Every file in their package, sorted into the control area it covers. Files marked not received are listed by name only, from the evidence index on their intake form.</p></div></div><div class="pb">' +
     '<label class="drop" id="drop" for="files"><div class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg></div><div class="big">Files are added by MISMO for this submission</div><p>Any number of files, up to 15 GB each. In this draft your files stay on your computer; nothing is uploaded.</p><input type="file" id="files" multiple class="sr"></label>' +
     '<div class="sectlabel" style="margin-top:20px">Coverage by Control Area</div><div class="areas">' +
     AREAS.map(function(a){ var c = counts[a.code]; return '<button type="button" class="area' + (c ? "" : " empty") + '" data-darea="' + a.code + '" aria-pressed="' + (filt === a.code) + '"><span class="c">' + a.code + '</span><div class="nm">' + esc(a.name) + '</div><div class="ct"><span class="bar"><i style="width:' + Math.min(100, c * 34) + '%"></i></span>' + (c ? c + " file" + (c === 1 ? "" : "s") : "Nothing yet") + "</div></button>"; }).join("") + "</div>" +
     '<div class="tblwrap"><table class="docs"><thead><tr><th>File</th><th>Control Area</th><th>For</th><th><span class="sr">Remove</span></th></tr></thead><tbody>' +
     (list.length ? list.map(function(d){
-      return "<tr><td>" + ftype(d.name) + '<span class="fname">' + esc(d.name) + '</span><span class="sorted' + (d.sorted === "guess" ? " guess" : "") + '">' + (d.received === false ? "Listed in their package · file not received" : (d.size ? fsize(d.size) + " · " : "") + "Received") + "</span>" + (d.note ? '<span class="dline' + (d.received === false ? " miss" : "") + '">' + esc(d.note) + "</span>" : "") + "</td>" +
+      return "<tr><td>" + ftype(d.name) + '<span class="fname">' + esc(d.name) + '</span><span class="sorted' + (d.sorted === "guess" ? " guess" : "") + '">' + (d.received === false ? "Listed in their package · file not received" : (d.size ? fsize(d.size) + " · " : "") + "Received") + "</span>" + (d.note ? '<span class="dline' + (d.received === false ? " miss" : "") + '">' + esc(d.note) + "</span>" : "") + docActs(d) + "</td>" +
         '<td><select class="in" data-docarea="' + d.id + '" aria-label="Control area for ' + esc(d.name) + '">' + (d.area ? "" : '<option value="">Choose…</option>') + AREAS.map(function(a){ return '<option value="' + a.code + '"' + (a.code === d.area ? " selected" : "") + ">" + esc(a.name) + "</option>"; }).join("") + "</select></td>" +
         '<td><select class="in" data-docall="' + d.id + '" aria-label="Which use cases ' + esc(d.name) + ' covers"><option value="all"' + (d.all ? " selected" : "") + '>Every use case</option>' + S.ucs.map(function(u){ return '<option value="' + u.id + '"' + (!d.all && d.uc === u.id ? " selected" : "") + ">" + esc(u.f["uc-name"] || u.id) + "</option>"; }).join("") + "</select></td>" +
         '<td><button class="iconbtn" type="button" data-docdel="' + d.id + '" aria-label="Remove ' + esc(d.name) + '">&#10005;</button></td></tr>';
     }).join("") : '<tr><td colspan="4" class="muted" style="padding:18px">No files in this area yet.</td></tr>') + "</tbody></table></div>" +
     (filt ? '<p style="margin:10px 0 0"><button type="button" class="linkbtn" data-darea="">Show all ' + S.docs.length + " files</button></p>" : "") +
-    '<div class="callout next"><div class="grow"><h4>' + docsSay() + '</h4><p>Answers drafted from a received file name it and the pages. A file that is only listed has not been read, so nothing was drafted from it.</p></div></div>' +
+    '<div class="callout next"><div class="grow"><h4>' + docsSay() + '</h4><p>Answers drafted from a received file name it and the pages. A file that is only listed has not been read, so nothing was drafted from it. When the company sends one, use Add the File beside it; anything new they send goes in with Add Another Document.</p></div>' + (canWrite ? '<button class="btn ghost sm" type="button" data-dadd="new">Add Another Document</button>' : "") + '<div style="display:none"></div></div>' +
     '<div class="foot-actions"><button class="btn ghost" type="button" data-go="1">Back</button><button class="btn" type="button" data-go="3">Next: Your AI Use Cases</button></div></div></section>';
   return h;
 }
@@ -826,6 +826,59 @@ function lockCompany(){
   Array.prototype.forEach.call(document.querySelectorAll("#main input, #main textarea, #main select"), function(el){ el.disabled = true; });
   Array.prototype.forEach.call(document.querySelectorAll("#main [data-trig], #main [data-ok], #main #submit, #main #submitanyway"), function(el){ el.disabled = true; });
 }
+/* ---------- private: files added after the submission (Jonna, 1 Dec 2026: "how can the assessor upload
+   missing documents"). Each file is kept in its own collection, db-aigov-file-<row>-<doc>, and
+   db-aigov-received records that it arrived, who added it and when. The submission itself is not changed. ---------- */
+var RECV = {}, FILE_MAX = 4 * 1024 * 1024, addFor = null;
+function fileColl(docId){ return "db-aigov-file-" + String(ROW).replace(/^-/, "m") + "-" + String(docId).replace(/[^A-Za-z0-9]/g, ""); }
+function applyReceived(){
+  Object.keys(RECV).forEach(function(k){
+    var r = RECV[k]; if (!r || String(r.row) !== String(ROW)) return;
+    var d = S.docs.filter(function(x){ return x.id === r.docId; })[0];
+    if (!d){ d = { id: r.docId, name: r.name, size: r.size, area: r.area || "UD", all: true, sorted: "you", note: "Added after the submission." }; S.docs.push(d); }
+    d.received = true; d.size = r.size; d.added = r;
+  });
+}
+function docActs(d){
+  if (d.added) return '<span class="dline">Added by ' + esc(d.added.by || "MISMO") + " on " + fmtDay(d.added.at) + (d.added.name && d.added.name !== d.name ? " as " + esc(d.added.name) : "") + ' · <button type="button" class="linkbtn" data-dopen="' + esc(d.id) + '">Open</button></span>';
+  if (d.received === false && canWrite) return '<span class="dline"><button type="button" class="btn ghost sm" data-dadd="' + esc(d.id) + '">Add the File</button></span>';
+  return "";
+}
+function pickFile(docId){ addFor = docId; var i = $("afile"); if (!i){ i = document.createElement("input"); i.type = "file"; i.id = "afile"; i.hidden = true; document.body.appendChild(i); i.addEventListener("change", function(){ var f = i.files && i.files[0]; i.value = ""; if (f) addFile(addFor, f); }); } i.click(); }
+function addFile(docId, file){
+  if (!canWrite){ toast("View only: adding files needs Edit access to the CMS"); return; }
+  if (file.size > FILE_MAX){ toast(file.name + " is over 4 MB, which is too big to keep here."); return; }
+  var isNew = docId === "new", id = isNew ? "x" + Date.now().toString(36) : docId;
+  var listed = S.docs.filter(function(x){ return x.id === id; })[0];
+  toast("Adding " + file.name + "…");
+  var fr = new FileReader();
+  fr.onload = function(){
+    var at = new Date().toISOString(), rec = { name: file.name, size: file.size, type: file.type || "application/octet-stream", data: String(fr.result).split(",")[1] || "", at: at, by: me.name, row: +ROW, docId: id };
+    var coll = fileColl(id);
+    COLL[coll] = { docs: {}, sha: null };
+    readColl(coll).then(function(){ return writeColl(coll, function(docs){ docs.file = rec; }); }).then(function(){
+      return writeColl("db-aigov-received", function(docs){ docs[String(ROW) + "|" + id] = { row: +ROW, docId: id, name: file.name, size: file.size, type: rec.type, area: listed ? listed.area : (guessArea(file.name) || "UD"), coll: coll, at: at, by: me.name }; });
+    }).then(function(){ RECV = COLL["db-aigov-received"].docs; applyReceived(); render(); toast(file.name + " added."); })
+      .catch(function(e){ toast(String(e.message || e)); });
+  };
+  fr.onerror = function(){ toast("That file could not be read."); };
+  fr.readAsDataURL(file);
+}
+function openFile(docId){
+  readColl(fileColl(docId)).then(function(c){
+    var f = c.docs.file; if (!f || !f.data){ toast("The file is not there."); return; }
+    var bin = atob(f.data), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([u], { type: f.type || "application/octet-stream" })), a = document.createElement("a");
+    a.href = url; if (!/pdf/i.test(f.type || "")) a.download = f.name; else a.target = "_blank";
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+  }).catch(function(e){ toast(String(e.message || e)); });
+}
+document.addEventListener("click", function(e){
+  var b = e.target.closest && e.target.closest("[data-dadd],[data-dopen]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  if (b.hasAttribute("data-dadd")) pickFile(b.getAttribute("data-dadd")); else openFile(b.getAttribute("data-dopen"));
+}, true);
+
 /* ---------- private: the relay ---------- */
 var RS = window.ResourcesSession, RELAY = "https://rgvdi67cg27o5kcmiytcqbqnrm0hmztx.lambda-url.us-east-1.on.aws", PROJECT = "cms", COLL = {};
 function call(method, path, body){
@@ -881,7 +934,7 @@ else RS.requireAccess(PROJECT, { toolName: "AI Governance Submission", eyebrow: 
   if (RS.mount) RS.mount($("rs-account"));
   var ss = RS.current ? RS.current() : null; me = ss ? { email: ss.email, name: ss.name || ss.email } : { email: "", name: "Someone" };
   canWrite = !!(RS.canEdit && RS.canEdit(PROJECT));
-  return Promise.all([readColl("db-aigov-submissions"), readColl("db-aigov-ratings")]);
+  return Promise.all([readColl("db-aigov-submissions"), readColl("db-aigov-ratings"), readColl("db-aigov-received").catch(function(){ return { docs: {} }; })]);
 }).then(function(res){
   var subs = res[0].docs, rates = res[1].docs, keys = Object.keys(subs);
   if (!ROW && keys.length === 1) ROW = keys[0];
@@ -894,6 +947,7 @@ else RS.requireAccess(PROJECT, { toolName: "AI Governance Submission", eyebrow: 
   var rate = ((rates[ROW] || {}).rate) || {};
   S = { v: 2, view: /assessor/.test(location.hash) ? "assessor" : "company", step: 4, ucSel: 0, ucTab: "triggers", areaSel: "UD", qFilter: "all",
         submitted: !!REC.submittedAt, attest: !!REC.attest, product: REC.product || {}, fromApp: REC.fromApp || [], docs: REC.docs || [], ucs: REC.ucs || [], rate: rate, ai: {} };
+  RECV = res[2].docs || {}; applyReceived();
   document.title = REC.org + " · AI Governance Submission";
   $("bandnote").textContent = bandText();
   $("hero").hidden = false; $("steps").parentNode.hidden = false;
