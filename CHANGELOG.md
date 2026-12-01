@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 1:** AI Governance submissions: a document the company listed but had not sent gets Add the File, and anything new they send goes in with Add Another Document. Each file is kept privately with who added it and when, and opens from the list.
 - **Dec 1:** A comped fee is tracked on the record: the Money tab is marked Comped, shows $0 cost and revenue, and says who comped it, when, and the fee waived.
 - **Dec 1:** Remove This Invoice now also shows for an invoice that came in from the program tracker or MACTS (it showed only for invoices raised in the CMS), and for a comped fee whose invoice was already raised. The record goes back to having no invoice and a copy is kept.
 - **Dec 1:** The right-hand panel stays wide when you pick something else while it is open (a certification inside a company record, or another row) instead of snapping back to the narrow width. The width button draws it back in.
