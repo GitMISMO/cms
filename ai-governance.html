@@ -827,9 +827,9 @@ function lockCompany(){
   Array.prototype.forEach.call(document.querySelectorAll("#main [data-trig], #main [data-ok], #main #submit, #main #submitanyway"), function(el){ el.disabled = true; });
 }
 /* ---------- private: the relay ---------- */
-var RELAY = "https://rgvdi67cg27o5kcmiytcqbqnrm0hmztx.lambda-url.us-east-1.on.aws", PROJECT = "cms", COLL = {};
+var RS = window.ResourcesSession, RELAY = "https://rgvdi67cg27o5kcmiytcqbqnrm0hmztx.lambda-url.us-east-1.on.aws", PROJECT = "cms", COLL = {};
 function call(method, path, body){
-  var headers = { "Authorization": "Bearer " + (window.RS && RS.token ? RS.token() : "") };
+  var headers = { "Authorization": "Bearer " + (RS && RS.token ? RS.token() : "") };
   if (body) headers["Content-Type"] = "application/json";
   return fetch(RELAY + "/" + PROJECT + path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined })
     .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return { status: r.status, json: j || {} }; }); });
@@ -876,7 +876,7 @@ function bootFail(msg){ $("main").innerHTML = '<div class="loadbad"><b>' + esc(m
 /* ---------- private: boot ---------- */
 showGate(false); $("hero").hidden = true; $("steps").parentNode.hidden = true;
 ROW = (location.search.match(/[?&]row=(-?\d+)/) || [])[1] || null;
-if (!window.RS || !RS.requireAccess) bootFail("The MISMO Resources sign-in did not load. Reload the page.");
+if (!RS || !RS.requireAccess) bootFail("The MISMO Resources sign-in did not load. Reload the page.");
 else RS.requireAccess(PROJECT, { toolName: "AI Governance Submission", eyebrow: "Programs & Operations" }).then(function(){
   if (RS.mount) RS.mount($("rs-account"));
   var ss = RS.current ? RS.current() : null; me = ss ? { email: ss.email, name: ss.name || ss.email } : { email: "", name: "Someone" };
