@@ -13227,6 +13227,12 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     /* The firm a cycle is with, worked out the way the engagement files are (31 Oct 2026): one picked for
        the cycle, else the one set on the certification, else the board's. Viant Eye's own Product
        certification is Actualize's by a certification edit, so it was missing from Actualize's card. */
+    /* Jonna, 1 Dec 2026: a review MISMO holds as the assessor (AI Governance, Consultant: Review Scheduled)
+       is MISMO's own move, so it is With You in MISMO's Assessor Portal, not Coming to You. */
+    function withFirm(f) {
+        if (waitingOnAssessor(f)) return true;
+        return !!f && currentState(f) === "ReviewScheduled" && !!inHouseFirm() && cycleAssessor(f) === inHouseFirm();
+    }
     function firmOpen(name) {
         return (D.inFlight || []).filter((function(f) {
             if (!f) return false;
@@ -14380,10 +14386,10 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         if (asFirm === null) return;
         var mine = firmCycles(asFirm);
         var withMe = mine.filter((function(f) {
-            return waitingOnAssessor(f) && !fuHeld(f);
+            return withFirm(f) && !fuHeld(f);
         }));
         var others = mine.filter((function(f) {
-            return !(waitingOnAssessor(f) && !fuHeld(f));
+            return !(withFirm(f) && !fuHeld(f));
         })).filter(showToFirm);
         var AS_WORKED = ["AwaitingArtifacts", "ArtifactReview", "PrelimResultsSubmitted", "PrelimQueryOpen", "RemediationOpen", "RemediationEscalated", "RemediationSubmitted", "RemediationQueryOpen", "AppealOpen", "ScopeReviewVp", "ScopeReviewCompany", "ApprovedPendingLicense", "LicenseSent"];
         var asWorked = function(f) { return AS_WORKED.indexOf(currentState(f)) >= 0 || doneForFirm(f); };
@@ -14457,7 +14463,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         { t: "Certified", who: "MISMO", you: false, s: [ "ApprovedPendingLicense", "LicenseSent", "Certified" ] }
     ];
     function pvStop(f) { var st = currentState(f); for (var i = 0; i < PV_JOURNEY.length; i++) if (PV_JOURNEY[i].s.indexOf(st) >= 0) return i; return 0; }
-    function pvMine(f) { return !!(f.waiting && f.waiting.indexOf("Assessor") >= 0); }
+    function pvMine(f) { return !!(f.waiting && f.waiting.indexOf("Assessor") >= 0) || withFirm(f); }
     var PV_MONO = [ "#14486e", "#0f7b5c", "#7a4fb3", "#b5651d", "#1f6f8b", "#a23e5c", "#4c6a1e", "#3d5a99" ];
     function pvMono(name) {
         var w = String(name || "?").replace(/[^A-Za-z0-9 ]/g, " ").trim().split(/\s+/).filter(Boolean);
