@@ -3091,6 +3091,11 @@ body.as-firm #mast-firm, body.as-firm #money-sync{display:none !important;}
   @media(max-width:700px){ .wd-h{display:none;} .wd-r{grid-template-columns:1fr; gap:3px;} .wd-was:before{content:"Now: ";} .wd-now:before{content:"Sent: "; font-weight:400; color:var(--ink-3);} }
   /* The company record (2 Nov 2026) */
   .drawer.co-wide{width:min(980px, 92vw);}
+  /* Jonna, 1 Dec 2026: a wide panel stays wide when something else is picked while it is open */
+  .drawer.keep-wide{width:min(980px, 92vw);}
+  .drawer.co-wide .dwide .ico-out, .drawer.keep-wide .dwide .ico-out{display:none;}
+  .drawer.co-wide .dwide .ico-in, .drawer.keep-wide .dwide .ico-in{display:block;}
+  @media (max-width:760px){ .drawer.co-wide, .drawer.keep-wide{width:100%;} }
   .co-panel{container-type:inline-size;}
   .co-tiles{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:4px 0 20px;}
   @container (min-width:640px){ .co-tiles{grid-template-columns:repeat(4,minmax(0,1fr));} .co-ppl{grid-template-columns:repeat(3,minmax(0,1fr)) !important;} }
@@ -7392,12 +7397,20 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         var drawer = $("drawer"), ae = document.activeElement;
         if (back && (!ae || ae === document.body || (drawer && drawer.contains(ae)))) { try { back.focus({ preventScroll: true }); } catch (x) { back.focus(); } }
     }
+    var drawerNarrow = false;   /* the panel was drawn back in by hand; reset when it closes */
     function renderPanel() {
         markSelectedRow();
         var drawer = $("drawer");
         var panelWasOn = !!drawer && drawer.classList.contains("on");
-        /* the company record opens wide: it holds a whole company (2 Nov 2026) */
-        if (drawer) drawer.classList.toggle("co-wide", !!panel && panel.mode === "org");
+        /* the company record opens wide: it holds a whole company (2 Nov 2026). A panel that was wide
+           (the company record, or kept wide) stays wide when something else is opened in it or picked
+           while it is open, instead of snapping back (Jonna, 1 Dec 2026). */
+        if (!panel) drawerNarrow = false;
+        var wasBig = panelWasOn && !!drawer && (drawer.classList.contains("co-wide") || drawer.classList.contains("keep-wide"));
+        if (drawer) {
+            drawer.classList.toggle("co-wide", !!panel && panel.mode === "org" && !drawerNarrow);
+            drawer.classList.toggle("keep-wide", !!panel && panel.mode !== "org" && wasBig && !drawerNarrow);
+        }
         if (!panel) {
             drawer.classList.remove("on");
             drawer.setAttribute("aria-hidden", "true");
@@ -12967,7 +12980,10 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             paint(false);
         }
         btn.addEventListener("click", (function() {
-            var wide = !drawer.classList.contains("wide");
+            var big = drawer.classList.contains("wide") || drawer.classList.contains("co-wide") || drawer.classList.contains("keep-wide");
+            var wide = !big;
+            if (!wide) { drawerNarrow = true; drawer.classList.remove("co-wide"); drawer.classList.remove("keep-wide"); }
+            else drawerNarrow = false;
             paint(wide);
             try {
                 localStorage.setItem(KEY, wide ? "wide" : "normal");
