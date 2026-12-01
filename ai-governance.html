@@ -829,7 +829,8 @@ function lockCompany(){
 /* ---------- private: files added after the submission (Jonna, 1 Dec 2026: "how can the assessor upload
    missing documents"). Each file is kept in its own collection, db-aigov-file-<row>-<doc>, and
    db-aigov-received records that it arrived, who added it and when. The submission itself is not changed. ---------- */
-var RECV = {}, FILE_MAX = 4 * 1024 * 1024, addFor = null;
+/* the relay takes about 1 MB a save, so a bigger file is kept in parts of PART characters, one collection each */
+var RECV = {}, FILE_MAX = 15 * 1024 * 1024, PART = 700000, addFor = null;
 function fileColl(docId){ return "db-aigov-file-" + String(ROW).replace(/^-/, "m") + "-" + String(docId).replace(/[^A-Za-z0-9]/g, ""); }
 function applyReceived(){
   Object.keys(RECV).forEach(function(k){
@@ -847,16 +848,20 @@ function docActs(d){
 function pickFile(docId){ addFor = docId; var i = $("afile"); if (!i){ i = document.createElement("input"); i.type = "file"; i.id = "afile"; i.hidden = true; document.body.appendChild(i); i.addEventListener("change", function(){ var f = i.files && i.files[0]; i.value = ""; if (f) addFile(addFor, f); }); } i.click(); }
 function addFile(docId, file){
   if (!canWrite){ toast("View only: adding files needs Edit access to the CMS"); return; }
-  if (file.size > FILE_MAX){ toast(file.name + " is over 4 MB, which is too big to keep here."); return; }
+  if (file.size > FILE_MAX){ toast(file.name + " is over 15 MB, which is too big to keep here."); return; }
   var isNew = docId === "new", id = isNew ? "x" + Date.now().toString(36) : docId;
   var listed = S.docs.filter(function(x){ return x.id === id; })[0];
   toast("Adding " + file.name + "…");
   var fr = new FileReader();
   fr.onload = function(){
     var at = new Date().toISOString(), rec = { name: file.name, size: file.size, type: file.type || "application/octet-stream", data: String(fr.result).split(",")[1] || "", at: at, by: me.name, row: +ROW, docId: id };
-    var coll = fileColl(id);
-    COLL[coll] = { docs: {}, sha: null };
-    readColl(coll).then(function(){ return writeColl(coll, function(docs){ docs.file = rec; }); }).then(function(){
+    var coll = fileColl(id), data = rec.data, parts = [];
+    for (var i = 0; i < data.length; i += PART) parts.push(data.slice(i, i + PART));
+    if (parts.length > 1){ delete rec.data; rec.parts = parts.length; }
+    function put(name, body){ COLL[name] = { docs: {}, sha: null }; return readColl(name).then(function(){ return writeColl(name, function(docs){ Object.keys(docs).forEach(function(k){ delete docs[k]; }); Object.assign(docs, body); }); }); }
+    var chain = Promise.resolve();
+    if (parts.length > 1) parts.forEach(function(pt, n){ chain = chain.then(function(){ toast("Adding " + file.name + ": part " + (n + 1) + " of " + parts.length + "…"); return put(coll + "-p" + n, { part: { n: n, of: parts.length, data: pt } }); }); });
+    chain.then(function(){ return put(coll, { file: rec }); }).then(function(){
       return writeColl("db-aigov-received", function(docs){ docs[String(ROW) + "|" + id] = { row: +ROW, docId: id, name: file.name, size: file.size, type: rec.type, area: listed ? listed.area : (guessArea(file.name) || "UD"), coll: coll, at: at, by: me.name }; });
     }).then(function(){ RECV = COLL["db-aigov-received"].docs; applyReceived(); render(); toast(file.name + " added."); })
       .catch(function(e){ toast(String(e.message || e)); });
@@ -866,10 +871,15 @@ function addFile(docId, file){
 }
 function openFile(docId){
   readColl(fileColl(docId)).then(function(c){
-    var f = c.docs.file; if (!f || !f.data){ toast("The file is not there."); return; }
+    var f = c.docs.file; if (!f || !(f.data || f.parts)){ toast("The file is not there."); return; }
+    if (!f.parts) return f;
+    var names = []; for (var n = 0; n < f.parts; n++) names.push(fileColl(docId) + "-p" + n);
+    return Promise.all(names.map(function(nm){ return readColl(nm); })).then(function(cs){ return Object.assign({}, f, { data: cs.map(function(x){ return (x.docs.part || {}).data || ""; }).join("") }); });
+  }).then(function(f){
+    if (!f) return;
     var bin = atob(f.data), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     var url = URL.createObjectURL(new Blob([u], { type: f.type || "application/octet-stream" })), a = document.createElement("a");
-    a.href = url; if (!/pdf/i.test(f.type || "")) a.download = f.name; else a.target = "_blank";
+    a.href = url; a.download = f.name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
   }).catch(function(e){ toast(String(e.message || e)); });
 }
