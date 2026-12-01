@@ -4918,8 +4918,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         return canWrite ? '<div class="na-acts" style="margin:12px 0 0"><button class="lc-btn ghost" type="button" data-invhold="' + f.row + '">Hold Invoicing</button><span class="na-hint">Marks it Do Not Invoice until you release it.</span></div>' : "";
     }
     function invRemoveBlock(f) {
-        var cur = invoices[f.row];
-        if (!canWrite || !cur || cur.paid || !(cur.orderId || cur.amount != null)) return "";
+        var cur = invoiceOf(f);
+        if (!canWrite || !cur || (cur.paid && !tdFeeComped(f)) || !(cur.orderId || cur.amount != null)) return "";
         return '<div class="na-acts" style="margin:8px 0 0"><button class="lc-btn ghost" type="button" data-invremove="' + f.row + '">Remove This Invoice</button><span class="na-hint">For an invoice raised by mistake. Cancel it in Aptify too.</span></div>';
     }
     function invHoldSet(row, on) {
@@ -4942,8 +4942,9 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         if (typeof renderPanel === "function") renderPanel();
     }
     function invRemove(row) {
-        var f = byRow(row), cur = invoices[row];
+        var f = byRow(row), cur = f ? invoiceOf(f) : null;
         if (!f || !cur) return;
+        var fromFile = !invoices[row];   /* the invoice came in with the tracker or MACTS, not raised here */
         if (!db || !canWrite) { toast("Nothing is being saved — you are signed out, or have view-only access.", "warn"); return; }
         var st = aiStatus(row);
         var why = window.prompt("Remove the invoice recorded for " + f.org + " (" + f.program + ")" + (cur.orderId ? ", Aptify order " + cur.orderId : "") + (cur.amount != null ? ", " + money(cur.amount) : "") + "?\n\n"
@@ -4952,8 +4953,12 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         if (why === null) return;
         var who = me && me.name ? me.name : "MISMO", at = (new Date).toISOString();
         Promise.resolve(db.doc("invoices-removed/" + String(row) + "-" + at.replace(/[^0-9]/g, "").slice(0, 14)).set(Object.assign({}, cur, { removedAt: at, removedBy: who, removedWhy: String(why).trim() || null }))).catch(onWriteRefused);
-        Promise.resolve(db.doc("invoices/" + String(row)).delete()).catch(onWriteRefused);
-        delete invoices[row]; delete invEdit[row];
+        /* an invoice raised here is deleted; one that came in from a file is covered by a cleared doc, which the
+           next invoice raised here replaces */
+        var cleared = { row: f.row, cleared: true, orderId: null, clearedOrderId: cur.orderId || null, clearedAt: at, clearedBy: who };
+        if (fromFile) { Promise.resolve(db.doc("invoices/" + String(row)).set(cleared)).catch(onWriteRefused); invoices[row] = cleared; }
+        else { Promise.resolve(db.doc("invoices/" + String(row)).delete()).catch(onWriteRefused); delete invoices[row]; }
+        delete invEdit[row];
         if (appInv[row]) { Promise.resolve(db.collection(appInvColl(row)).doc("pdf").delete()).catch(onWriteRefused); }
         appInv[row] = null;
         Object.keys(aiSends).forEach((function(k) {
@@ -6754,7 +6759,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         var fcx = f && moves[f.row] && moves[f.row].feeComped;
         if (fcx) return { number: null, paid: true, comped: true, paidOn: String(fcx.at || "").slice(0, 10) || null, checkedAt: null };
         var inv = invoices[f.row] || invoices[String(f.row)] || {};
-        var num = inv.orderId || f.invoiceNumber || null;
+        var num = inv.cleared ? null : inv.orderId || f.invoiceNumber || null;
         var fp = fsPaid(num);
         var paid = !!(inv.paid || f.paid || fp);
         return { number: num, paid: paid, paidOn: inv.paidOn || (fp && fp.paidOn) || f.paidOn || null, checkedAt: finance && finance.at || null };
@@ -8220,7 +8225,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         }
         (D.inFlight || []).forEach((function(f) {
             if (!f) return;
-            if (invoices[f.row]) return add(f, invoices[f.row], "recorded here");
+            if (invoices[f.row]) return invoices[f.row].cleared ? null : add(f, invoices[f.row], "recorded here");
             if (f.invoice) return add(f, {
                 orderId: orderIdOf(f.invoice.orderId || f.invoice.number),
                 invoicedOn: f.invoice.issuedOn || null,
@@ -8709,7 +8714,9 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     }
     function invoiceOf(f) {
         var mine = invoices[f.row];
-        if (mine) return mine;
+        /* Remove This Invoice on an invoice that came in from a tracker or MACTS leaves a "cleared" doc, so the
+           file's invoice no longer counts (Jonna, 1 Dec 2026: Model Match had no Remove button) */
+        if (mine) return mine.cleared ? null : mine;
         if (f.invoice) return {
             row: f.row,
             orderId: orderIdOf(f.invoice.orderId || f.invoice.number),
@@ -10927,7 +10934,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     function invoiceForRenewal(c, q, byDate) {
         if (!c.anniversary) return null;
         var list = moneyIndex()[certKey(c)] || [], f = openCycleFor(certKey(c)), ci = f ? invoices[f.row] || invoices[String(f.row)] || null : null;
-        var num = q && q.number ? orderIdOf(q.number) : ci && ci.orderId ? orderIdOf(ci.orderId) : f && f.invoiceNumber ? orderIdOf(f.invoiceNumber) : null;
+        var cleared = !!(ci && ci.cleared); if (cleared) ci = null;
+        var num = q && q.number ? orderIdOf(q.number) : ci && ci.orderId ? orderIdOf(ci.orderId) : f && f.invoiceNumber && !cleared ? orderIdOf(f.invoiceNumber) : null;
         if (num) {
             var m = list.filter((function(x) { return orderIdOf(x.invoiceNumber) === num; }))[0] || null;
             var fp = fsPaid(num);
