@@ -137,6 +137,18 @@ any is missing**:
 3. `<span id="rs-account"></span>` in the masthead, after the `mast-exit` button
 4. `<script src="relay-connect.js"></script>` just before `</body>`
 
+**New certification heads-up** (CN-152, Dec 2, 2026): when a company or product certification is marked Certified,
+the stage notices job in `cms-data` (`.github/scripts/stage-notices.js`, email `certified-heads-up` in
+`data/stage-notices.json`, recipients `people.growth`: Amy Moses and Kelly Bradshaw) sends one heads-up from
+certifications@ with a link to the LinkedIn post waiting in MISMO Media (resources.mismo.org/media/, New Certifications,
+CN-153). It goes once per certification (any copy in the stage notice log stops another, so a re-save, re-open or second
+Certified never repeats it), only while the certification is Certified, never in a practice run or a run against a
+pretend date, and after the company's own emails, which it never holds up. It shows on Sent Emails and the Email
+Playbook (`playbook.html` knows the `growth` role). The same certification is already in
+`resources.mismo.org/certified/new-certifications.json` from its approval: the Website listings job now also runs after
+every approvals run (a job's own push cannot start it), and each entry has `logo`, the company's logo when the CMS has
+one (`logo` on its Company Details correction, record or Website Card, a public https address), else null.
+
 ## How this is updated
 
 **This repository is the only source of the page (since 7 November 2026).** Change `index.html`,

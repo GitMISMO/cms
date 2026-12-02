@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 2:** When a company or product certification is marked Certified (first or renewal), Amy Moses and Kelly Bradshaw get one heads-up email from certifications@, “New certification: company, program”, with the product, first or renewal, the date and a link to the LinkedIn post waiting in MISMO Media. Once per certification, never again on a re-save or re-open; it is separate from the company's own email and shows on Sent Emails and the Email Playbook (“New Certification”). The new-certifications feed now refreshes after every approval and carries the company's logo when the CMS has one (CN-152).
 - **Dec 2:** The stage “Awaiting Review Selection” is now “Completing Their Submission”: a paid company working through its portal (questionnaire, documents and, for FRAME, the practical exercise). Its Follow Up wording says so.
 - **Dec 2:** When a Mark License Agreement is signed, the company is emailed its service mark: the program's certification badge from MISMO Media, attached. The new “Your Service Mark” email waits for approval on the Email Playbook; Product has no badge yet, so its email is held for certifications@.
 - **Dec 2:** AI Governance submissions can be shared with an assessor firm without giving it the CMS: its people open the same page with their own Assessor Portal sign-in, see only the submissions shared with their firm, and set levels and notes that reach the CMS within the hour. A firm cannot add files.
