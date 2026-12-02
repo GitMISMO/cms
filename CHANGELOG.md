@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 2:** AI Governance (example portal and submissions): the Production / General Availability Date is optional and asks for month and year (MM/YY). The quick questions are down from 10 to the 7 on the intake form (customer action, AI incident and material change are gone, with the 3 governance questions only they added).
 - **Dec 1:** Record the Next Step cards say why the move is MISMO's (an invoice on hold, or the next step), with what to do when you point at it.
 - **Dec 1:** Follow Up cards are short again: what is happening and what to do show when you point at the card's status line, and every Follow Up button explains itself the moment you point at it.
 - **Dec 1:** Follow Up cards say what is happening and what to do, in plain words, for each stage a company can stall at; the buttons explain themselves when you point at them. A Mark License left unsigned gets **Resend the DocuSign**, which sends the signer a fresh signing email in business hours and records when it went.
