@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 2:** When a Mark License Agreement is signed, the company is emailed its service mark: the program's certification badge from MISMO Media, attached. The new “Your Service Mark” email waits for approval on the Email Playbook; Product has no badge yet, so its email is held for certifications@.
 - **Dec 2:** AI Governance submissions can be shared with an assessor firm without giving it the CMS: its people open the same page with their own Assessor Portal sign-in, see only the submissions shared with their firm, and set levels and notes that reach the CMS within the hour. A firm cannot add files.
 - **Dec 2:** AI Governance, per Jonathan: companies no longer answer governance questions (profile, quick questions and documents only). The assessor view shows a recommended level for each of the 10 control areas (Foundational, Managed, Validated or Criteria Not Met) with the reason and the documents behind it; the assessor agrees or changes each, and the use case takes the lowest. Gateless has its first recommendation and a list of questions for MISMO.
 - **Dec 2:** AI Governance (example portal and submissions): the Production / General Availability Date is optional and asks for month and year (MM/YY). The quick questions are down from 10 to the 7 on the intake form (customer action, AI incident and material change are gone, with the 3 governance questions only they added).
