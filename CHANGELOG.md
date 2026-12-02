@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 1:** Follow Up cards are short again: what is happening and what to do show when you point at the card's status line, and every Follow Up button explains itself the moment you point at it.
 - **Dec 1:** Follow Up cards say what is happening and what to do, in plain words, for each stage a company can stall at; the buttons explain themselves when you point at them. A Mark License left unsigned gets **Resend the DocuSign**, which sends the signer a fresh signing email in business hours and records when it went.
 - **Dec 1:** AI Governance submissions: a document the company listed but had not sent gets Add the File, and anything new they send goes in with Add Another Document. Each file is kept privately with who added it and when, and opens from the list.
 - **Dec 1:** A comped fee is tracked on the record: the Money tab is marked Comped, shows $0 cost and revenue, and says who comped it, when, and the fee waived.
