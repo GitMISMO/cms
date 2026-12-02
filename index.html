@@ -388,8 +388,12 @@
   .td-org:hover{text-decoration:underline;}
   .td-meta{font-size:12.5px; color:var(--ink-2); margin-top:2px; line-height:1.45;}
   /* Follow Up cards say what is happening and what to do (Jonna, 1 Dec 2026) */
-  .td-guide{font-size:12.5px; color:var(--ink-2); margin-top:6px; line-height:1.5; display:grid; gap:2px;}
-  .td-guide b{color:var(--ink); font-weight:600;}
+  /* Hover help: shows at once over any [data-tip] (Jonna, 1 Dec 2026: what do the Follow Up buttons mean? hover text) */
+  .tipbox{position:fixed; z-index:9999; display:none; max-width:300px; background:#0d314c; color:#fff; font-size:12.5px; line-height:1.45; font-weight:400;
+    padding:8px 10px; border-radius:4px; box-shadow:0 4px 14px rgba(0,0,0,.22); pointer-events:none; white-space:pre-line; text-align:left;}
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .tipbox{border:1px solid rgba(255,255,255,.25);} }
+  :root[data-theme="dark"] .tipbox{border:1px solid rgba(255,255,255,.25);}
+  .td-meta[data-tip]{cursor:help; text-decoration:underline dotted; text-decoration-color:var(--ink-3, #8a99a8); text-underline-offset:3px;}
   .td-meta .bad, .td-warn{color:var(--bad);}
   .td-warn{font-size:12px; margin-top:4px;}
   .td-acts{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
@@ -5770,9 +5774,28 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         [ "fu-invoice", "Follow Up: Unpaid Invoice", "Invoiced and not paid. Chase the company, note what you did and pick the next date." ],
         [ "fu-demo", "Follow Up: Demo Not Booked", "Paid, but no demonstration date picked after the weekly reminders." ],
         [ "website", "Update Their mismo.org Listing", "They sent new details for mismo.org on their renewal page. Approve and Publish puts them on the Website Card and on their provider page on mismo.org in one step." ],
-        [ "fu-quiet", "Follow Up: Gone Quiet", "Nothing has moved for 30 days while it waits on the company. Each card says what is happening and what to do. Note and Next Date records what you did and when to look again; Back to Active takes it off Follow Up once it is moving; Move to Prospects is for a company not going ahead." ],
+        [ "fu-quiet", "Follow Up: Gone Quiet", "Nothing has moved for 30 days while it waits on the company. Hover over a card's status line to see what is happening and what to do, and over any button to see what it does." ],
         [ "hold-check", "Check In: Hold Due to End", "On hold, and the date they expected to start again has come. Ask whether they are ready, then release the hold." ]
     ];
+    (function() {
+        var tb = null, cur = null;
+        function hide() { if (tb) tb.style.display = "none"; cur = null; }
+        function show(el) {
+            var t = el.getAttribute("data-tip"); if (!t) return hide();
+            if (!tb) { tb = document.createElement("div"); tb.className = "tipbox"; tb.setAttribute("role", "tooltip"); document.body.appendChild(tb); }
+            tb.textContent = t; tb.style.display = "block"; cur = el;
+            var r = el.getBoundingClientRect(), w = tb.offsetWidth, h = tb.offsetHeight;
+            var x = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8)), y = r.top - h - 8;
+            if (y < 8) y = r.bottom + 8;
+            tb.style.left = x + "px"; tb.style.top = y + "px";
+        }
+        function at(e) { var el = e.target && e.target.closest ? e.target.closest("[data-tip]") : null; if (el === cur) return; if (el) show(el); else hide(); }
+        document.addEventListener("mouseover", at);
+        document.addEventListener("focusin", at);
+        document.addEventListener("focusout", hide);
+        document.addEventListener("click", hide, true);
+        window.addEventListener("scroll", hide, true);
+    })();
     function tdItem(key, inner, acts, bad) {
         return '<div class="td-item' + (bad ? " bad" : "") + '">' + inner + (acts ? '<div class="td-acts">' + acts + "</div>" : "") + "</div>";
     }
@@ -5789,7 +5812,9 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             var pend = !!(L.resendAsked && L.resendAsked.at && (!L.resentAt || L.resendAsked.at > L.resentAt));
             var todo = pend ? "A resend is on its way (asked " + esc(fmt(String(L.resendAsked.at).slice(0, 10))) + " by " + esc(L.resendAsked.by || "MISMO") + "); it goes in business hours. Nothing else to do unless they still do not sign."
                 : "Press <b>Resend the DocuSign</b> to send " + first + " a fresh signing email. Once they sign, Brian signs and it moves to Certified by itself. If " + first + " is the wrong person, open the record and change the signer.";
-            return { what: what, todo: todo, act: L.envelopeId ? { label: "Resend the DocuSign", attr: 'data-mlresend="' + f.row + '"' + (pend ? " disabled" : "") } : null };
+            var rtip = pend ? "A resend is already on its way (asked " + esc(fmt(String(L.resendAsked.at).slice(0, 10))) + " by " + esc(L.resendAsked.by || "MISMO") + "). It goes out in business hours."
+                : "Sends " + who + " a fresh DocuSign email to sign the Mark License Agreement. Same agreement, nothing changes. It goes out in business hours and the card shows when it went.";
+            return { what: what, todo: todo, act: L.envelopeId ? { label: "Resend the DocuSign", attr: 'data-mlresend="' + f.row + '" data-tip="' + rtip + '"' + (pend ? ' disabled title="' + rtip + '"' : "") } : null };
         }
         var G = {
             Draft: [ "They started an application and have not finished it.", "Contact them to finish the application, then use Note and Next Date to record it." ],
@@ -5805,7 +5830,14 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         var g = G[st] || [ "Nothing has moved for " + wait + " while it waits on " + org + ".", "Contact them about the next step." ];
         return { what: g[0], todo: g[1] + (G[st] && /Note and Next Date/.test(g[1]) ? "" : " Then use <b>Note and Next Date</b> to say what you did and when to look again."), act: null };
     }
-    function fuGuideHTML(x) { return '<div class="td-guide"><div><b>What is happening:</b> ' + x.what + '</div><div><b>What to do:</b> ' + x.todo + "</div></div>"; }
+    /* The guide sits behind the card's status line as hover text, not on the card (Jonna, 1 Dec 2026: too much text on the card). */
+    function fuGuideTip(x) { return x ? ("What is happening: " + x.what + "\nWhat to do: " + x.todo).replace(/<\/?b>/g, "") : ""; }
+    function fuTip(k) { return {
+        note: "Write down what you did (for example: emailed them Dec 1) and pick the day to check again. The card steps out of the way until that day, then comes back here if nothing has moved.",
+        active: "Use when they have replied and things are moving again. Takes the card off Follow Up. It only comes back if it goes quiet again at a later step.",
+        prospects: "Use when they are not going ahead. Closes this certification as Application Expired and moves the company to Prospects. It asks you why first.",
+        contacts: "The contacts on file are right. Takes the card off Follow Up; it only comes back if more reminders go unanswered."
+    }[k]; }
     function tdBtn(label, attr, ghost) {
         return '<button class="lc-btn' + (ghost ? " ghost" : "") + '" type="button" ' + attr + ">" + esc(label) + "</button>";
     }
@@ -5866,12 +5898,12 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                 : nd ? (nd.short || nd.text.split(" by ")[0].split(";")[0])
                 : (fx.reason || "On the follow-up list");
             head += (key === "fu-assessor" ? " \u00b7 assessor " + esc(tdAssessorOf(f)) : "") + "</div>"
-                + '<div class="td-meta">' + (pn || rm || nd ? "<b>" + esc(tdShort) + "</b>" : esc(tdShort)) + "</div>" + (pn ? "" : fuGuideHTML(fug = fuGuide(f, key))) + "</div>";
+                + '<div class="td-meta"' + (pn ? "" : ' data-tip="' + fuGuideTip(fug = fuGuide(f, key)) + '"') + ">" + (pn || rm || nd ? "<b>" + esc(tdShort) + "</b>" : esc(tdShort)) + "</div></div>";
             var en = pn ? null : tdEarlyNext(f);
             return tdItem(key, head, canWrite ? (fug && fug.act ? tdBtn(fug.act.label, fug.act.attr) : "") + (pn ? tdBtn(pn.label, 'data-tdpaidnext="' + f.row + '"') : "") + (en ? tdBtn(en.label, 'data-tdearly="' + f.row + '"', true) : "") + (!pn && tdCompNext(f) ? tdBtn("Comp the Fee", 'data-tdcomp="' + f.row + '"', true) : "") + (key === "fu-assessor" ? tdBtn(nd && nd.again ? "Nudge Again" : "Nudge the Assessor", 'data-tdnudge="' + f.row + '"' + (nd && !nd.again ? " disabled" : "")) : "")
                 + (rk ? tdBtn(rm && rm.again ? "Send Another " + TD_REM[rk].label : (rk === "agreement" ? "Send an " : "Send a ") + TD_REM[rk].label, 'data-tdremind="' + f.row + "|" + rk + '"' + (rm && !rm.again ? " disabled" : ""))
                     + (rk === "payment" ? '<input type="file" accept="application/pdf,.pdf" hidden data-tdremfile="' + f.row + '">' : "") : "")
-                + tdBtn("Note and Next Date", 'data-fuedit="' + f.row + '" title="Record what you did and pick the day it comes back to you"', key === "fu-assessor" || !!rk || !!pn || !!(fug && fug.act)) + (fx.contact ? tdBtn("Contacts Are Right", 'data-fuclear="' + f.row + '" data-fucontacts="1"', true) : tdBtn("Back to Active", 'data-fuclear="' + f.row + '" title="It is moving again: take it off Follow Up"', true)) + tdBtn("Move to Prospects", 'data-tdprospect="' + f.row + '" title="They are not going ahead: take it off the board"', true) : "", fx.severity === "high");
+                + tdBtn("Note and Next Date", 'data-fuedit="' + f.row + '" data-tip="' + fuTip("note") + '"', key === "fu-assessor" || !!rk || !!pn || !!(fug && fug.act)) + (fx.contact ? tdBtn("Contacts Are Right", 'data-fuclear="' + f.row + '" data-fucontacts="1" data-tip="' + fuTip("contacts") + '"', true) : tdBtn("Back to Active", 'data-fuclear="' + f.row + '" data-tip="' + fuTip("active") + '"', true)) + tdBtn("Move to Prospects", 'data-tdprospect="' + f.row + '" data-tip="' + fuTip("prospects") + '"', true) : "", fx.severity === "high");
         }
         head += "</div></div>";
         if (key === "app-invoice") return '<div class="td-item">' + head + aiCardActs(f) + "</div>";
@@ -6949,11 +6981,11 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                     + (assessorNoteOf(f).nextOn ? " &middot; next contact " + esc(fmt(assessorNoteOf(f).nextOn)) : "") : "")
                 + fuMoreLines(f) + "</div>"
                 + '<div class="na-acts" style="margin:8px 0 14px">'
-                + (canWrite ? '<button class="lc-btn" type="button" data-fuclear="' + f.row + '">Back to Active</button>'
-                    + '<button class="lc-btn ghost" type="button" data-fuedit="' + f.row + '">Change the Reason or Date</button>' + '<button class="lc-btn ghost" type="button" data-tdprospect="' + f.row + '">Move to Prospects</button>' : "")
+                + (canWrite ? '<button class="lc-btn" type="button" data-fuclear="' + f.row + '" data-tip="' + fuTip("active") + '">Back to Active</button>'
+                    + '<button class="lc-btn ghost" type="button" data-fuedit="' + f.row + '" data-tip="' + fuTip("note") + '">Change the Reason or Date</button>' + '<button class="lc-btn ghost" type="button" data-tdprospect="' + f.row + '" data-tip="' + fuTip("prospects") + '">Move to Prospects</button>' : "")
                 + "</div>";
         }
-        return canWrite ? '<div class="na-acts" style="margin:0 0 14px"><button class="lc-btn ghost" type="button" data-fuedit="' + f.row + '">Move to Follow Up</button><button class="lc-btn ghost" type="button" data-tdprospect="' + f.row + '">Move to Prospects</button></div>' : "";
+        return canWrite ? '<div class="na-acts" style="margin:0 0 14px"><button class="lc-btn ghost" type="button" data-fuedit="' + f.row + '" data-tip="Puts it on Follow Up: write why and pick the day to check again.">Move to Follow Up</button><button class="lc-btn ghost" type="button" data-tdprospect="' + f.row + '" data-tip="' + fuTip("prospects") + '">Move to Prospects</button></div>' : "";
     }
     document.addEventListener("click", (function(e) {
         var t = e.target && e.target.closest ? e.target.closest("[data-fuedit],[data-fuclear]") : null;
