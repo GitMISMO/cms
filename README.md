@@ -147,7 +147,10 @@ pretend date, and after the company's own emails, which it never holds up. It sh
 Playbook (`playbook.html` knows the `growth` role). The same certification is already in
 `resources.mismo.org/certified/new-certifications.json` from its approval: the Website listings job now also runs after
 every approvals run (a job's own push cannot start it), and each entry has `logo`, the company's logo when the CMS has
-one (`logo` on its Company Details correction, record or Website Card, a public https address), else null.
+one (`logo` on its Company Details correction, record or Website Card, a public https PNG or JPG address), else null.
+Since CN-154 each entry also has `badge`, the program's certification badge from `data/service-marks.json` (the
+file the company is sent with its service mark; null for Product). MISMO Media's LinkedIn graphics use `logo` and
+`badge` ahead of their own copies, so keep both names (add fields only).
 
 ## How this is updated
 

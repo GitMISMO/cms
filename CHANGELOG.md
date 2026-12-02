@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 2:** The new certifications feed now gives each certification's badge (the same file the company is sent with its service mark) for MISMO Media's LinkedIn graphics, and a company logo is only passed on when it is a PNG or JPG (CN-154).
 - **Dec 2:** When a company or product certification is marked Certified (first or renewal), Amy Moses and Kelly Bradshaw get one heads-up email from certifications@, “New certification: company, program”, with the product, first or renewal, the date and a link to the LinkedIn post waiting in MISMO Media. Once per certification, never again on a re-save or re-open; it is separate from the company's own email and shows on Sent Emails and the Email Playbook (“New Certification”). The new-certifications feed now refreshes after every approval and carries the company's logo when the CMS has one (CN-152).
 - **Dec 2:** The stage “Awaiting Review Selection” is now “Completing Their Submission”: a paid company working through its portal (questionnaire, documents and, for FRAME, the practical exercise). Its Follow Up wording says so.
 - **Dec 2:** When a Mark License Agreement is signed, the company is emailed its service mark: the program's certification badge from MISMO Media, attached. The new “Your Service Mark” email waits for approval on the Email Playbook; Product has no badge yet, so its email is held for certifications@.
