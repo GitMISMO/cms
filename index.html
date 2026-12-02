@@ -5838,6 +5838,15 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         prospects: "Use when they are not going ahead. Closes this certification as Application Expired and moves the company to Prospects. It asks you why first.",
         contacts: "The contacts on file are right. Takes the card off Follow Up; it only comes back if more reminders go unanswered."
     }[k]; }
+    /* Record the Next Step cards say why MISMO has the move, with what to do on hover (Jonna, 1 Dec 2026: "phoenix ... doesn't say anything"). */
+    function recGuide(f) {
+        var st = currentState(f), h = invHoldOf(f), nx = nextLabelOf(f, st), by = (h && h.by) || "Jonna";
+        if (h) return { short: "Invoice on hold: talk to " + by + " first",
+            tip: "What is happening: The invoice is on hold" + (h.note ? ": " + h.note : ".") + (h.at ? " Held " + fmt(String(h.at).slice(0, 10)) + " by " + by + "." : "")
+                + "\nWhat to do: Settle the fee with " + by + ". Then open the record, press Release the Hold and raise the invoice." };
+        return { short: nx ? "Next: " + nx : "The next move is MISMO\u2019s",
+            tip: "What is happening: It is at " + stateLabelOf(f, st) + " and the next move is MISMO\u2019s.\nWhat to do: Open it and, under Move It Along, pick what happened" + (nx ? " (next is " + nx + ")" : "") + "." };
+    }
     function tdBtn(label, attr, ghost) {
         return '<button class="lc-btn' + (ghost ? " ghost" : "") + '" type="button" ' + attr + ">" + esc(label) + "</button>";
     }
@@ -5918,6 +5927,11 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             return tdItem(key, head, (canWrite ? tdBtn("Release the Hold", 'data-cunhold="' + f.row + '"') : "") + tdBtn("Open", 'data-tdopen="' + f.row + '"', true));
         }
         if (key === "welcome") return tdItem(key, head, canWrite ? tdBtn("Mark the Welcome Email Sent", 'data-tdwelcome="' + f.row + '"') + tdBtn("Open", 'data-tdopen="' + f.row + '"', true) : "", true);
+        if (key === "record") {
+            var rg = recGuide(f);
+            head = head.slice(0, -12) + '</div><div class="td-meta" data-tip="' + esc(rg.tip) + '"><b>' + esc(rg.short) + "</b></div></div>";
+            return tdItem(key, head, tdBtn("Open", 'data-tdopen="' + f.row + '" data-tip="Opens the full record on the right, where Move It Along records what happened."'));
+        }
         return tdItem(key, head, tdBtn("Open", 'data-tdopen="' + f.row + '"'));
     }
     var TD_WAIT = [
