@@ -20,6 +20,12 @@
     data/db-aigov-submissions.json  the submission, one doc per cycle row (read only here)
     data/db-aigov-ratings.json      the assessor's ratings and notes, one doc per cycle row (read and written)
   Rating needs Edit access to the CMS in People & Access. With View access the page is read only.
+  An assessor firm (Assessor Portal key as-falcon, as-actualize or as-vianteye) never gets the cms key. Its
+  person opens the same page with the firm's own key and reads only the submissions MISMO has shared with
+  that firm, which the cms-data job aigov-firms.js copies to engagements/aigov/ in the firm's own private
+  repository (same collection names, cut down to the shared rows). The firm's levels and notes save to
+  notify/assessment/aigov-ratings.json there, and the same job carries them back into db-aigov-ratings.
+  A firm cannot add files.
   Nothing on this page sends an email.
 -->
 <script src="/assets/session.js"></script><script src="relay-limit.js"></script>
@@ -522,6 +528,9 @@ function guessArea(name){
 
 /* ---------- state ---------- */
 var KEY = "", S = null, REC = null, ROW = null, canWrite = false, me = null;
+/* An assessor firm's own key, when the person signed in is from a firm rather than MISMO (2 Dec 2026). */
+var FIRM = null, FIRMS = { "as-falcon": "Falcon", "as-actualize": "Actualize", "as-vianteye": "Viant Eye" };
+function editNeed(){ return FIRM ? "Edit access to your firm's Assessor Portal" : "Edit access to the CMS"; }
 function load(){ return S; }
 function save(){ if (S && S.view === "assessor" && canWrite) saveRatings(); }
 var savedAt = null;
@@ -558,10 +567,10 @@ var JOURNEY = [
 function paintHero(){
   var p = overall(), now = REC.journeyNow != null ? REC.journeyNow : S.submitted ? 3 : 2, pr = S.product, assessor = S.view === "assessor";
   var h = '<div class="wrap"><div style="min-width:0">' +
-    '<div class="kicker">' + (assessor ? "Assessor View · " + esc(REC.assessor || "Assessor not assigned") : "AI Governance Certification · As Submitted") + "</div>" +
+    '<div class="kicker">' + (assessor ? "Assessor View · " + esc(FIRM ? FIRMS[FIRM] : REC.assessor || "Assessor not assigned") : "AI Governance Certification · As Submitted") + "</div>" +
     "<h1>" + (assessor ? "Assess <span>" + esc(pr.b01 || "the product") + "</span>" : esc(pr.a01) + ": <span>" + esc(pr.b01 || "the product") + "</span>") + "</h1>" +
     '<p class="sub">' + (assessor
-      ? "A recommended level for each control area, with the reason and the documents behind it. Agree or change each one; the use case takes the lowest." + (canWrite ? " Your levels and notes save as you go." : " View only: setting levels needs Edit access to the CMS.")
+      ? "A recommended level for each control area, with the reason and the documents behind it. Agree or change each one; the use case takes the lowest." + (canWrite ? " Your levels and notes save as you go." : " View only: setting levels needs " + editNeed() + ".")
       : "The submission as the company sees it, locked. Submitted by " + esc(REC.submittedBy || pr.a02n) + " on " + fmtDay(REC.submittedAt) + ". Answers MISMO drafted from their documents are marked, with the source.") + "</p>" +
     '<div class="meta"><span>Company <b>' + esc(pr.a01) + "</b></span><span>Version <b>" + esc(pr.b02 || "—") + "</b></span><span>Use cases <b>" + S.ucs.length + "</b></span><span>Documents <b>" + S.docs.length + "</b></span></div></div>" +
     '<div class="ring" aria-label="' + Math.round(p * 100) + ' percent complete">' + ringSvg(p, 132, 10, "rgba(255,255,255,.15)", "#74bfeb") +
@@ -626,7 +635,7 @@ function stepDocs(){
         '<td><button class="iconbtn" type="button" data-docdel="' + d.id + '" aria-label="Remove ' + esc(d.name) + '">&#10005;</button></td></tr>';
     }).join("") : '<tr><td colspan="4" class="muted" style="padding:18px">No files in this area yet.</td></tr>') + "</tbody></table></div>" +
     (filt ? '<p style="margin:10px 0 0"><button type="button" class="linkbtn" data-darea="">Show all ' + S.docs.length + " files</button></p>" : "") +
-    '<div class="callout next"><div class="grow"><h4>' + docsSay() + '</h4><p>Answers drafted from a received file name it and the pages. A file that is only listed has not been read, so nothing was drafted from it. When the company sends one, use Add the File beside it; anything new they send goes in with Add Another Document.</p></div>' + (canWrite ? '<button class="btn ghost sm" type="button" data-dadd="new">Add Another Document</button>' : "") + '<div style="display:none"></div></div>' +
+    '<div class="callout next"><div class="grow"><h4>' + docsSay() + '</h4><p>Answers drafted from a received file name it and the pages. A file that is only listed has not been read, so nothing was drafted from it. When the company sends one, use Add the File beside it; anything new they send goes in with Add Another Document.</p></div>' + (canWrite && !FIRM ? '<button class="btn ghost sm" type="button" data-dadd="new">Add Another Document</button>' : "") + '<div style="display:none"></div></div>' +
     '<div class="foot-actions"><button class="btn ghost" type="button" data-go="1">Back</button><button class="btn" type="button" data-go="3">Next: Your AI Use Cases</button></div></div></section>';
   return h;
 }
@@ -786,8 +795,8 @@ document.addEventListener("click", function(e){
   if (d.unlink){ var pr = d.unlink.split("|"), a2 = S.ucs[S.ucSel].ans[pr[0]]; if (a2) a2.docs = a2.docs.filter(function(x){ return x !== pr[1]; }); save(); var y3 = window.scrollY; render(); window.scrollTo(0, y3); return; }
   if (d.jump){ var j = d.jump.split("|"); S.step = 3; S.ucSel = +j[0]; S.ucTab = j[1]; if (j[2]) S.qFilter = j[2]; else if (j[1] === "questions") S.qFilter = "todo"; save(); render(); window.scrollTo({ top: $("steps").offsetTop - 70, behavior: "smooth" }); return; }
   if (d.aarea){ S.aArea = d.aarea; render(); return; }
-  if (d.rate){ if (!canWrite){ toast("View only: rating needs Edit access to the CMS"); return; } var q = d.rate.split("|"), uid = S.ucs[S.ucSel].id; S.rate[uid] = S.rate[uid] || {}; var cur = S.rate[uid][q[0]] || {}; cur.r = cur.r === q[1] ? null : q[1]; cur.by = me.name; cur.at = new Date().toISOString(); S.rate[uid][q[0]] = cur; save(); var y4 = window.scrollY; render(); window.scrollTo(0, y4); return; }
-  if (d.aagree || d.alv){ if (typeof canWrite !== "undefined" && !canWrite){ toast("View only: setting a level needs Edit access to the CMS"); return; } var au = S.ucs[S.ucSel], ac = d.aagree || d.alv.split("|")[0], rl = (revOf(au).areas[ac] || {}).lv || null, want = d.aagree ? rl : d.alv.split("|")[1]; S.rate[au.id] = S.rate[au.id] || {}; var ad = S.rate[au.id]["area:" + ac] || {}; ad.lv = ad.lv === want ? null : want; ad.by = (typeof me !== "undefined" && me) ? me.name : "You"; ad.at = new Date().toISOString(); S.rate[au.id]["area:" + ac] = ad; save(); var y5 = window.scrollY; render(); window.scrollTo(0, y5); return; }
+  if (d.rate){ if (!canWrite){ toast("View only: rating needs " + editNeed()); return; } var q = d.rate.split("|"), uid = S.ucs[S.ucSel].id; S.rate[uid] = S.rate[uid] || {}; var cur = S.rate[uid][q[0]] || {}; cur.r = cur.r === q[1] ? null : q[1]; cur.by = me.name; cur.at = new Date().toISOString(); S.rate[uid][q[0]] = cur; save(); var y4 = window.scrollY; render(); window.scrollTo(0, y4); return; }
+  if (d.aagree || d.alv){ if (typeof canWrite !== "undefined" && !canWrite){ toast("View only: setting a level needs " + editNeed()); return; } var au = S.ucs[S.ucSel], ac = d.aagree || d.alv.split("|")[0], rl = (revOf(au).areas[ac] || {}).lv || null, want = d.aagree ? rl : d.alv.split("|")[1]; S.rate[au.id] = S.rate[au.id] || {}; var ad = S.rate[au.id]["area:" + ac] || {}; ad.lv = ad.lv === want ? null : want; ad.by = (typeof me !== "undefined" && me) ? me.name : "You"; ad.at = new Date().toISOString(); S.rate[au.id]["area:" + ac] = ad; save(); var y5 = window.scrollY; render(); window.scrollTo(0, y5); return; }
   if (t.id === "adduc"){ var nid = "UC-" + String(S.ucs.length + 1).padStart(3, "0"); while (S.ucs.some(function(x){ return x.id === nid; })) nid = "UC-" + String(+nid.slice(3) + 1).padStart(3, "0"); S.ucs.push({ id: nid, f: {}, trig: {}, ans: {} }); S.ucSel = S.ucs.length - 1; S.ucTab = "profile"; S.product.b05 = String(S.ucs.length); save(); render(); toast("Use case added"); return; }
   if (t.id === "deluc"){ if (t.dataset.sure){ S.ucs.splice(S.ucSel, 1); S.ucSel = 0; S.product.b05 = String(S.ucs.length); save(); render(); toast("Use case removed"); } else { t.dataset.sure = "1"; t.textContent = "Click Again to Remove"; t.classList.remove("ghost"); setTimeout(function(){ if (t.isConnected){ delete t.dataset.sure; t.textContent = "Remove This Use Case"; t.classList.add("ghost"); } }, 4000); } return; }
 });
@@ -862,11 +871,12 @@ function applyReceived(){
 }
 function docActs(d){
   if (d.added) return '<span class="dline">Added by ' + esc(d.added.by || "MISMO") + " on " + fmtDay(d.added.at) + (d.added.name && d.added.name !== d.name ? " as " + esc(d.added.name) : "") + ' · <button type="button" class="linkbtn" data-dopen="' + esc(d.id) + '">Open</button></span>';
-  if (d.received === false && canWrite) return '<span class="dline"><button type="button" class="btn ghost sm" data-dadd="' + esc(d.id) + '">Add the File</button></span>';
+  if (d.received === false && canWrite && !FIRM) return '<span class="dline"><button type="button" class="btn ghost sm" data-dadd="' + esc(d.id) + '">Add the File</button></span>';
   return "";
 }
 function pickFile(docId){ addFor = docId; var i = $("afile"); if (!i){ i = document.createElement("input"); i.type = "file"; i.id = "afile"; i.hidden = true; document.body.appendChild(i); i.addEventListener("change", function(){ var f = i.files && i.files[0]; i.value = ""; if (f) addFile(addFor, f); }); } i.click(); }
 function addFile(docId, file){
+  if (FIRM){ toast("MISMO adds the company's files. Email certifications@mismo.org if one is missing."); return; }
   if (!canWrite){ toast("View only: adding files needs Edit access to the CMS"); return; }
   if (file.size > FILE_MAX){ toast(file.name + " is over 15 MB, which is too big to keep here."); return; }
   var isNew = docId === "new", id = isNew ? "x" + Date.now().toString(36) : docId;
@@ -917,7 +927,31 @@ function call(method, path, body){
   return fetch(RELAY + "/" + PROJECT + path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined })
     .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return { status: r.status, json: j || {} }; }); });
 }
+/* A firm reads its own repository's copies through the relay's file route; the collections keep their names. */
+function firmPath(file){ return file === "aigov-ratings-mine" ? "notify/assessment/aigov-ratings.json" : "engagements/aigov/" + file + ".json"; }
+function b64text(b){ var s = atob(String(b || "").replace(/\s/g, "")), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new TextDecoder("utf-8").decode(u); }
+function readFirm(file){
+  return call("GET", "/file/" + firmPath(file).split("/").map(encodeURIComponent).join("/")).then(function(r){
+    if (r.status === 404 || (r.status === 403 && file === "aigov-ratings-mine")){ COLL[file] = { docs: {}, sha: null }; return COLL[file]; }
+    if (r.status !== 200) throw new Error(file + " could not be read (" + (r.json.error || r.status) + ")");
+    var d = {}; try { d = JSON.parse(b64text(r.json.content)); } catch (e) { d = {}; }
+    COLL[file] = { docs: d.docs || {}, sha: r.json.sha || null }; return COLL[file];
+  });
+}
+function writeFirm(file, change){
+  if (file !== "db-aigov-ratings") return Promise.reject(new Error("MISMO adds the company's files."));
+  return readFirm("aigov-ratings-mine").then(function(c){
+    var next = JSON.parse(JSON.stringify(c.docs || {})); change(next);
+    return call("POST", "/commit", { message: "AI Governance levels", files: [{ path: "notify/assessment/aigov-ratings.json",
+      content: JSON.stringify({ kind: "aigov-ratings", firm: FIRMS[FIRM], updatedAt: new Date().toISOString(), docs: next }, null, 1) }] }).then(function(r){
+      if (r.status >= 200 && r.status < 300){ COLL["aigov-ratings-mine"] = { docs: next, sha: null }; return true; }
+      if (r.status === 403) throw new Error("View only: not saved. Setting levels needs " + editNeed() + ".");
+      throw new Error("Not saved (" + (r.json.error || r.status) + ").");
+    });
+  });
+}
 function readColl(file){
+  if (FIRM) return readFirm(file);
   return call("GET", "/data/" + file).then(function(r){
     if (r.status === 404){ COLL[file] = { docs: {}, sha: null }; return COLL[file]; }
     if (r.status !== 200) throw new Error(file + " could not be read (" + (r.json.error || r.status) + ")");
@@ -925,6 +959,7 @@ function readColl(file){
   });
 }
 function writeColl(file, change){
+  if (FIRM) return writeFirm(file, change);
   function attempt(tries){
     var c = COLL[file] || { docs: {}, sha: null }, next = JSON.parse(JSON.stringify(c.docs || {}));
     change(next);
@@ -954,23 +989,33 @@ function saveRatings(){
       .then(function(){ rateBusy = false; if (rateAgain){ rateAgain = false; saveRatings(); } });
   }, 700);
 }
-function bandText(){ return (REC.runThrough ? "Run-through built by MISMO from the intake form " + REC.org + " returned by email. " : "") + "For MISMO staff and the assessor only."; }
+function bandText(){ return (REC.runThrough ? "Run-through built by MISMO from the intake form " + REC.org + " returned by email. " : "") + (FIRM ? "Shared with " + FIRMS[FIRM] + " by MISMO. Your levels and notes reach MISMO within the hour." : "For MISMO staff and the assessor only."); }
 function bootFail(msg){ $("main").innerHTML = '<div class="loadbad"><b>' + esc(msg) + '</b> <a href="">Try again</a></div>'; $("bandnote").textContent = "Not loaded."; }
 /* ---------- private: boot ---------- */
 showGate(false); $("hero").hidden = true; $("steps").parentNode.hidden = true;
 ROW = (location.search.match(/[?&]row=(-?\d+)/) || [])[1] || null;
 if (!RS || !RS.requireAccess) bootFail("The MISMO Resources sign-in did not load. Reload the page.");
-else RS.requireAccess(PROJECT, { toolName: "AI Governance Submission", eyebrow: "Programs & Operations" }).then(function(){
+else (RS.requireSignIn ? RS.requireSignIn({ toolName: "AI Governance Submission", eyebrow: "Programs & Operations" }) : Promise.resolve()).then(function(){
+  /* MISMO staff use the cms key. Someone from an assessor firm, with no cms access, uses the firm's own key. */
+  if (RS.role && !RS.role("cms")){ var f = Object.keys(FIRMS).filter(function(k){ return RS.role(k); })[0]; if (f){ FIRM = f; PROJECT = f; } }
+  return RS.requireAccess(PROJECT, { toolName: "AI Governance Submission", eyebrow: "Programs & Operations" });
+}).then(function(){
   if (RS.mount) RS.mount($("rs-account"));
   var ss = RS.current ? RS.current() : null; me = ss ? { email: ss.email, name: ss.name || ss.email } : { email: "", name: "Someone" };
   canWrite = !!(RS.canEdit && RS.canEdit(PROJECT));
-  return Promise.all([readColl("db-aigov-submissions"), readColl("db-aigov-ratings"), readColl("db-aigov-received").catch(function(){ return { docs: {} }; })]);
+  return Promise.all([readColl("db-aigov-submissions"), readColl("db-aigov-ratings"), readColl("db-aigov-received").catch(function(){ return { docs: {} }; }),
+    FIRM ? readColl("aigov-ratings-mine").catch(function(){ return { docs: {} }; }) : Promise.resolve({ docs: {} })]);
 }).then(function(res){
   var subs = res[0].docs, rates = res[1].docs, keys = Object.keys(subs);
+  /* The firm's own saves that have not been carried back yet: the newer of each level or note wins. */
+  Object.keys(res[3].docs || {}).forEach(function(rw){
+    var mine = (res[3].docs[rw] || {}).rate || {}, cur = rates[rw] = rates[rw] || { row: +rw, rate: {} }; cur.rate = cur.rate || {};
+    Object.keys(mine).forEach(function(u){ cur.rate[u] = cur.rate[u] || {}; Object.keys(mine[u]).forEach(function(q){ var a = mine[u][q], b = cur.rate[u][q]; if (!b || !b.at || (a && a.at && a.at >= b.at)) cur.rate[u][q] = a; }); });
+  });
   if (!ROW && keys.length === 1) ROW = keys[0];
   if (!ROW || !subs[ROW]){
     $("main").innerHTML = '<section class="panel"><div class="pb"><h2>' + (ROW ? "Nothing submitted yet" : "Choose a submission") + "</h2>" +
-      (keys.length ? '<p>Submissions on file:</p><ul>' + keys.map(function(k){ return '<li><a href="?row=' + esc(k) + '">' + esc(subs[k].org) + " · " + esc((subs[k].product || {}).b01 || subs[k].product || "") + "</a></li>"; }).join("") + "</ul>" : "<p>No AI Governance submissions are on file yet.</p>") + "</div></section>";
+      (keys.length ? '<p>' + (FIRM ? "Submissions MISMO has shared with " + esc(FIRMS[FIRM]) + ":" : "Submissions on file:") + '</p><ul>' + keys.map(function(k){ return '<li><a href="?row=' + esc(k) + '">' + esc(subs[k].org) + " · " + esc((subs[k].product || {}).b01 || subs[k].product || "") + "</a></li>"; }).join("") + "</ul>" : "<p>No AI Governance submissions are on file yet.</p>") + "</div></section>";
     $("bandnote").textContent = "For MISMO staff and the assessor only."; return;
   }
   REC = subs[ROW];
