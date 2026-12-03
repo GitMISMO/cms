@@ -152,6 +152,14 @@ Since CN-154 each entry also has `badge`, the program's certification badge from
 file the company is sent with its service mark; null for Product). MISMO Media's LinkedIn graphics use `logo` and
 `badge` ahead of their own copies, so keep both names (add fields only).
 
+**AI Governance recommended levels** (CN-157, Dec 3, 2026; approved by Jonna Dec 2 in CN-144): the job "AI Governance -
+recommended levels" in `cms-data` (`.github/scripts/aigov-review.js`) writes each new submission's `review` (the level
+for each of the 10 control areas per use case, with `why`, `next`, `src` and `questions`) that `ai-governance.html` shows.
+It reads the certification model (`DATA` and `MATRIX`) from `ai-governance.html` here at run time, so keep those two
+names and their shape, or update the job in the same change. What is sent to Anthropic: that one submission's answers
+(contacts' emails and phones taken out) and the documents uploaded to the CMS for it. It never writes an assessor's level
+and never replaces an existing `review`. Details: `cms-data` README.
+
 ## How this is updated
 
 **This repository is the only source of the page (since 7 November 2026).** Change `index.html`,
