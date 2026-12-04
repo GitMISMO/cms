@@ -70,10 +70,18 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
      data/db-aigov2-submissions.json  the submission in version 2's shape, one doc per cycle row (read only here)
      data/db-aigov2-ratings.json      the assessor's area decisions, use-case confirmations, product review and outcome
      data/db-aigov-file-<row>-<doc>   the files, shared with version 1
+   An assessor firm (Assessor Portal key as-falcon, as-actualize or as-vianteye) never gets the cms key. Its person
+   opens this page with the firm's own key and reads only the version 2 submissions MISMO has shared with that firm
+   (sharedWith on the submission), which the cms-data job aigov-firms.js copies to engagements/aigov2/ in the firm's
+   own private repository (the files stay in engagements/aigov/, shared with version 1). The firm's decisions save to
+   notify/assessment/aigov2-ratings.json there, and the same job carries them back into db-aigov2-ratings.
+   MISMO staff can see exactly what a firm sees with ?as=actualize (or falcon, vianteye).
    Nothing on this page sends an email. */
 (function(){
 "use strict";
 var RS = window.ResourcesSession, RELAY = "https://rgvdi67cg27o5kcmiytcqbqnrm0hmztx.lambda-url.us-east-1.on.aws", PROJECT = "cms", COLL = {}, ROW = null, me = null, canWrite = false;
+var FIRM = null, FIRMS = { "as-falcon": "Falcon", "as-actualize": "Actualize", "as-vianteye": "Viant Eye" }, MINE = "aigov2-ratings-mine";
+function editNeed(){ return FIRM ? "Edit access to your firm\u2019s Assessor Portal" : "Edit access to the Certification Management System"; }
 function $(id){ return document.getElementById(id); }
 function call(method, path, body){
   var headers = { "Authorization": "Bearer " + (RS && RS.token ? RS.token() : "") };
@@ -81,7 +89,31 @@ function call(method, path, body){
   return fetch(RELAY + "/" + PROJECT + path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined })
     .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return { status: r.status, json: j || {} }; }); });
 }
+/* A firm reads its own repository's copies through the relay's file route; the collections keep their names. */
+function firmPath(file){ return file === MINE ? "notify/assessment/aigov2-ratings.json" : /^db-aigov-file-/.test(file) ? "engagements/aigov/" + file + ".json" : "engagements/aigov2/" + file + ".json"; }
+function b64text(b){ var s = atob(String(b || "").replace(/\s/g, "")), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new TextDecoder("utf-8").decode(u); }
+function readFirm(file){
+  return call("GET", "/file/" + firmPath(file).split("/").map(encodeURIComponent).join("/")).then(function(r){
+    if (r.status === 404 || (r.status === 403 && file === MINE)){ COLL[file] = { docs: {}, sha: null }; return COLL[file]; }
+    if (r.status !== 200) throw new Error(file + " could not be read (" + (r.json.error || r.status) + ")");
+    var d = {}; try { d = JSON.parse(b64text(r.json.content)); } catch (e) { d = {}; }
+    COLL[file] = { docs: d.docs || {}, sha: r.json.sha || null }; return COLL[file];
+  });
+}
+function writeFirm(file, change){
+  if (file !== "db-aigov2-ratings") return Promise.reject(new Error("MISMO adds the company\u2019s files."));
+  return readFirm(MINE).then(function(c){
+    var next = JSON.parse(JSON.stringify(c.docs || {})); change(next);
+    return call("POST", "/commit", { message: "AI Governance version 2 decisions", files: [{ path: "notify/assessment/aigov2-ratings.json",
+      content: JSON.stringify({ kind: "aigov2-ratings", firm: FIRMS[FIRM], updatedAt: new Date().toISOString(), docs: next }, null, 1) }] }).then(function(r){
+      if (r.status >= 200 && r.status < 300){ COLL[MINE] = { docs: next, sha: null }; return true; }
+      if (r.status === 403) throw new Error("View only: not saved. Decisions need " + editNeed() + ".");
+      throw new Error("Not saved (" + (r.json.error || r.status) + ").");
+    });
+  });
+}
 function readColl(file){
+  if (FIRM) return readFirm(file);
   return call("GET", "/data/" + file).then(function(r){
     if (r.status === 404){ COLL[file] = { docs: {}, sha: null }; return COLL[file]; }
     if (r.status !== 200) throw new Error(file + " could not be read (" + (r.json.error || r.status) + ")");
@@ -89,13 +121,14 @@ function readColl(file){
   });
 }
 function writeColl(file, change){
+  if (FIRM) return writeFirm(file, change);
   function attempt(tries){
     var c = COLL[file] || { docs: {}, sha: null }, next = JSON.parse(JSON.stringify(c.docs || {}));
     change(next);
     return call("PUT", "/data/" + file, { content: { docs: next }, sha: c.sha }).then(function(r){
       if (r.status === 200){ COLL[file] = { docs: next, sha: r.json.sha || c.sha }; return true; }
       if (r.status === 409 && tries < 4) return readColl(file).then(function(){ return attempt(tries + 1); });
-      if (r.status === 403) throw new Error("View only: not saved. Decisions need Edit access to the Certification Management System.");
+      if (r.status === 403) throw new Error("View only: not saved. Decisions need " + editNeed() + ".");
       throw new Error("Not saved (" + (r.json.error || r.status) + ").");
     });
   }
@@ -105,6 +138,16 @@ function toast(m){ var t = $("toast"); t.textContent = m; t.hidden = false; clea
 /* The assessor's part saves a moment after the last change. Each item keeps who set it and when, so two people working on
    different areas at once both keep their work. */
 function newer(a, b){ return !b || !b.at || (a && a.at && a.at >= b.at); }
+/* Lay one set of decisions over another, item by item, the newer of each winning. */
+function lay(cur, mine){
+  cur.rate = cur.rate || {}; cur.signoff = cur.signoff || {};
+  Object.keys(mine.rate || {}).forEach(function(u){ cur.rate[u] = cur.rate[u] || {}; Object.keys(mine.rate[u] || {}).forEach(function(k){ var a = mine.rate[u][k]; if (a && newer(a, cur.rate[u][k])) cur.rate[u][k] = a; }); });
+  Object.keys(mine.signoff || {}).forEach(function(u){ if (mine.signoff[u] && newer(mine.signoff[u], cur.signoff[u])) cur.signoff[u] = mine.signoff[u]; });
+  if (mine.prodReview && newer(mine.prodReview, cur.prodReview)) cur.prodReview = mine.prodReview;
+  if (mine.outcome && newer(mine.outcome, cur.outcome)) cur.outcome = mine.outcome;
+  return cur;
+}
+function bandText(){ return FIRM ? "Shared with " + FIRMS[FIRM] + " by MISMO. Your decisions reach MISMO within the hour." : "For MISMO staff only."; }
 var timer = null, busy = false, again = false;
 function save(S){
   clearTimeout(timer);
@@ -113,14 +156,10 @@ function save(S){
     busy = true;
     var mine = { rate: S.rate || {}, signoff: S.signoff || {}, prodReview: S.prodReview || null, outcome: S.outcome || null };
     writeColl("db-aigov2-ratings", function(docs){
-      var cur = docs[ROW] || { row: +ROW, rate: {}, signoff: {} }; cur.rate = cur.rate || {}; cur.signoff = cur.signoff || {};
-      Object.keys(mine.rate).forEach(function(u){ cur.rate[u] = cur.rate[u] || {}; Object.keys(mine.rate[u]).forEach(function(k){ var a = mine.rate[u][k]; if (newer(a, cur.rate[u][k])) cur.rate[u][k] = a; }); });
-      Object.keys(mine.signoff).forEach(function(u){ if (newer(mine.signoff[u], cur.signoff[u])) cur.signoff[u] = mine.signoff[u]; });
+      var cur = lay(docs[ROW] || { row: +ROW, rate: {}, signoff: {} }, mine);
       Object.keys(cur.signoff).forEach(function(u){ if (!mine.signoff[u] && S.__had && S.__had[u]) delete cur.signoff[u]; });
-      if (mine.prodReview && newer(mine.prodReview, cur.prodReview)) cur.prodReview = mine.prodReview;
-      if (mine.outcome && newer(mine.outcome, cur.outcome)) cur.outcome = mine.outcome;
       cur.updatedAt = new Date().toISOString(); cur.updatedBy = me.name; docs[ROW] = cur;
-    }).then(function(){ var b = $("bandnote"); if (b) b.textContent = "For MISMO staff only. Decisions saved " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "."; S.__had = JSON.parse(JSON.stringify(S.signoff || {})); })
+    }).then(function(){ var b = $("bandnote"); if (b) b.textContent = bandText() + " Decisions saved " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "."; S.__had = JSON.parse(JSON.stringify(S.signoff || {})); })
       .catch(function(e){ toast(String(e.message || e)); })
       .then(function(){ busy = false; if (again){ again = false; save(S); } });
   }, 800);
@@ -143,21 +182,33 @@ function openDoc(docId){
 function fail(msg){ $("main").innerHTML = '<section class="panel"><div class="pb"><h2>' + msg + '</h2><p><a href="">Try again</a></p></div></section>'; }
 ROW = (location.search.match(/[?&]row=(-?\d+)/) || [])[1] || null;
 if (!RS || !RS.requireAccess) fail("The MISMO Resources sign-in did not load. Reload the page.");
-else RS.requireAccess(PROJECT, { toolName: "AI Governance Submission (Version 2)", eyebrow: "Programs & Operations" }).then(function(){
+else (RS.requireSignIn ? RS.requireSignIn({ toolName: "AI Governance Submission (Version 2)", eyebrow: "Programs & Operations" }) : Promise.resolve()).then(function(){
+  /* MISMO staff use the cms key. Someone from an assessor firm, with no cms access, uses the firm's own key; staff can
+     look through a firm's eyes with ?as=<firm>. */
+  var want = (location.search.match(/[?&]as=([a-z]+)/) || [])[1];
+  if (want && FIRMS["as-" + want] && RS.role && RS.role("as-" + want)) FIRM = "as-" + want;
+  else if (RS.role && !RS.role("cms")){ FIRM = Object.keys(FIRMS).filter(function(k){ return RS.role(k); })[0] || null; }
+  if (FIRM) PROJECT = FIRM;
+  return RS.requireAccess(PROJECT, { toolName: "AI Governance Submission (Version 2)", eyebrow: "Programs & Operations" });
+}).then(function(){
   if (RS.mount && $("rs-account")) RS.mount($("rs-account"));
   var ss = RS.current ? RS.current() : null; me = ss ? { email: ss.email, name: ss.name || ss.email } : { email: "", name: "Someone" };
   canWrite = !!(RS.canEdit && RS.canEdit(PROJECT));
-  return Promise.all([readColl("db-aigov2-submissions"), readColl("db-aigov2-ratings")]);
+  return Promise.all([readColl("db-aigov2-submissions"), readColl("db-aigov2-ratings"),
+    FIRM ? readColl(MINE).catch(function(){ return { docs: {} }; }) : Promise.resolve({ docs: {} })]);
 }).then(function(res){
   if (!res) return;
-  var subs = res[0].docs, keys = Object.keys(subs);
+  var subs = res[0].docs, keys = Object.keys(subs), rates = res[1].docs;
+  /* The firm's own saves that have not been carried back yet: the newer of each decision wins. */
+  Object.keys(res[2].docs || {}).forEach(function(rw){ rates[rw] = lay(rates[rw] || { row: +rw, rate: {}, signoff: {} }, res[2].docs[rw] || {}); });
+  var asq = FIRM && /[?&]as=/.test(location.search) ? "&as=" + FIRM.slice(3) : "";
   if (!ROW && keys.length === 1) ROW = keys[0];
-  if (!ROW || !subs[ROW]){ fail(keys.length ? "Choose a submission: " + keys.map(function(k){ return '<a href="?row=' + k + '">' + subs[k].prod.org + "</a>"; }).join(", ") : "No version 2 submissions are on file yet."); return; }
-  var st = JSON.parse(JSON.stringify(subs[ROW])), r = res[1].docs[ROW] || {};
+  if (!ROW || !subs[ROW]){ fail(keys.length ? "Choose a submission: " + keys.map(function(k){ return '<a href="?row=' + k + asq + '">' + subs[k].prod.org + "</a>"; }).join(", ") : (FIRM ? "MISMO has not shared a version 2 submission with " + FIRMS[FIRM] + " yet." : "No version 2 submissions are on file yet.")); return; }
+  var st = JSON.parse(JSON.stringify(subs[ROW])), r = rates[ROW] || {};
   st.rate = r.rate || {}; st.signoff = r.signoff || {}; st.prodReview = r.prodReview || null; st.outcome = r.outcome || null; st.__had = JSON.parse(JSON.stringify(st.signoff));
   st.view = /assessor/.test(location.hash) ? "assessor" : "company";
   document.title = st.prod.org + " · AI Governance Submission (Version 2)";
-  $("bandnote").textContent = (st.runThrough ? st.runThrough + " " : "") + "For MISMO staff only.";
+  $("bandnote").textContent = (st.runThrough ? st.runThrough + " " : "") + bandText();
   window.AIG2.start(st, { mode: "live", me: me, readOnly: true, readOnlyAssessor: !canWrite, save: save, openDoc: openDoc });
 }).catch(function(e){ if (e && (e.code === "NO_ACCESS" || e.code === "SIGNED_OUT")) return; fail("The submission could not be loaded. " + String((e && e.message) || e)); });
 })();
