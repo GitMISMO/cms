@@ -107,12 +107,21 @@ function paint(f, page){
     lib("xlsx", "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js", function(){ return !!window.XLSX; })
       .then(function(){
         if (CUR !== f.id) return;
-        var wb = window.XLSX.read(bytes(f.data), { type: "array" }), MAX = 1500, h = "";
+        /* Only the cells that hold something: empty rows dropped, trailing empty columns trimmed, and at most
+           MAXR rows and MAXC columns a sheet (a sheet's stated range can run to thousands of empty columns). */
+        var wb = window.XLSX.read(bytes(f.data), { type: "array" }), MAXR = 1500, MAXC = 40, h = "";
         wb.SheetNames.forEach(function(sn){
           var ws = wb.Sheets[sn]; if (!ws || !ws["!ref"]) return;
-          var rg = window.XLSX.utils.decode_range(ws["!ref"]), cut = rg.e.r - rg.s.r + 1 > MAX;
-          if (cut){ rg.e.r = rg.s.r + MAX - 1; ws = Object.assign({}, ws, { "!ref": window.XLSX.utils.encode_range(rg) }); }
-          h += '<h2 class="sheet">' + esc(sn) + "</h2>" + window.XLSX.utils.sheet_to_html(ws, { header: "", footer: "" }).replace(/<\/?(html|head|body|meta|title)[^>]*>/gi, "") + (cut ? '<p class="cut">Only the first ' + MAX + " rows are shown here. Download the file for the rest.</p>" : "");
+          var mr = -1, mc = -1, X = window.XLSX.utils;
+          Object.keys(ws).forEach(function(k){ if (k.charAt(0) === "!") return; var c = ws[k]; if (!c || c.v == null || String(c.v).trim() === "") return; var a = X.decode_cell(k); if (a.r > mr) mr = a.r; if (a.c > mc) mc = a.c; });
+          if (mr < 0) return;
+          var rows = X.sheet_to_json(Object.assign({}, ws, { "!ref": X.encode_range({ s: { r: 0, c: 0 }, e: { r: mr, c: Math.min(mc, MAXC) } }) }), { header: 1, blankrows: false, defval: "", raw: false });
+          rows = rows.filter(function(r){ return r.some(function(c){ return String(c).trim() !== ""; }); });
+          if (!rows.length) return;
+          var w = 0; rows.forEach(function(r){ for (var i = r.length - 1; i >= 0; i--) if (String(r[i]).trim() !== ""){ if (i + 1 > w) w = i + 1; break; } });
+          var cutR = rows.length > MAXR, cutC = mc + 1 > MAXC; w = Math.min(w, MAXC);
+          h += '<h2 class="sheet">' + esc(sn) + "</h2><table>" + rows.slice(0, MAXR).map(function(r){ var t = ""; for (var i = 0; i < w; i++) t += "<td>" + esc(r[i] == null ? "" : r[i]).replace(/\n/g, "<br>") + "</td>"; return "<tr>" + t + "</tr>"; }).join("") + "</table>" +
+            (cutR || cutC ? '<p class="cut">Only the first ' + (cutR ? MAXR + " rows" : "") + (cutR && cutC ? " and " : "") + (cutC ? MAXC + " columns" : "") + " are shown here. Download the file for the rest.</p>" : "");
         });
         body.innerHTML = ""; body.appendChild(frame(h || "<p>This spreadsheet is empty.</p>"));
       })
