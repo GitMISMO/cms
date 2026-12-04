@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>AI Governance Submission · Version 2</title>
-<script src="/assets/session.js"></script><script src="relay-limit.js"></script>
+<script src="/assets/session.js"></script><script src="relay-limit.js"></script><script src="docview.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/portal/ai-governance-v2/v2.css">
@@ -90,7 +90,7 @@ function call(method, path, body){
     .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return { status: r.status, json: j || {} }; }); });
 }
 /* A firm reads its own repository's copies through the relay's file route; the collections keep their names. */
-function firmPath(file){ return file === MINE ? "notify/assessment/aigov2-ratings.json" : /^db-aigov-file-/.test(file) ? "engagements/aigov/" + file + ".json" : "engagements/aigov2/" + file + ".json"; }
+function firmPath(file){ return file === MINE ? "notify/assessment/aigov2-ratings.json" : /^db-aigov-(file-|received$)/.test(file) ? "engagements/aigov/" + file + ".json" : "engagements/aigov2/" + file + ".json"; }
 function b64text(b){ var s = atob(String(b || "").replace(/\s/g, "")), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new TextDecoder("utf-8").decode(u); }
 function readFirm(file){
   return call("GET", "/file/" + firmPath(file).split("/").map(encodeURIComponent).join("/")).then(function(r){
@@ -164,21 +164,19 @@ function save(S){
       .then(function(){ busy = false; if (again){ again = false; save(S); } });
   }, 800);
 }
-/* A file kept in the CMS opens from its own collection (the same files as version 1), in parts when large. */
+/* A file kept in the CMS opens in the document viewer beside the page (docview.js), read from its own collection
+   (the same files as version 1), in parts when large. db-aigov-received says which files are kept. */
 function fileColl(docId){ return "db-aigov-file-" + String(ROW).replace(/^-/, "m") + "-" + String(docId).replace(/[^A-Za-z0-9]/g, ""); }
-function openDoc(docId){
-  readColl(fileColl(docId)).then(function(c){
-    var f = c.docs.file; if (!f || !(f.data || f.parts)){ toast("That file is only listed; it has not been received."); return; }
+var KEPT = {};
+function loadDoc(docId){
+  return readColl(fileColl(docId)).then(function(c){
+    var f = c.docs.file; if (!f || !(f.data || f.parts)) throw new Error("The file is not kept here.");
     if (!f.parts) return f;
     var names = []; for (var n = 0; n < f.parts; n++) names.push(fileColl(docId) + "-p" + n);
     return Promise.all(names.map(function(nm){ return readColl(nm); })).then(function(cs){ return Object.assign({}, f, { data: cs.map(function(x){ return (x.docs.part || {}).data || ""; }).join("") }); });
-  }).then(function(f){
-    if (!f) return;
-    var bin = atob(f.data), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-    var url = URL.createObjectURL(new Blob([u], { type: f.type || "application/octet-stream" })), a = document.createElement("a");
-    a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
-  }).catch(function(e){ toast(String(e.message || e)); });
+  });
 }
+function openDoc(docId){ if (window.DocView) window.DocView.open(docId); }
 function fail(msg){ $("main").innerHTML = '<section class="panel"><div class="pb"><h2>' + msg + '</h2><p><a href="">Try again</a></p></div></section>'; }
 ROW = (location.search.match(/[?&]row=(-?\d+)/) || [])[1] || null;
 if (!RS || !RS.requireAccess) fail("The MISMO Resources sign-in did not load. Reload the page.");
@@ -195,7 +193,8 @@ else (RS.requireSignIn ? RS.requireSignIn({ toolName: "AI Governance Submission 
   var ss = RS.current ? RS.current() : null; me = ss ? { email: ss.email, name: ss.name || ss.email } : { email: "", name: "Someone" };
   canWrite = !!(RS.canEdit && RS.canEdit(PROJECT));
   return Promise.all([readColl("db-aigov2-submissions"), readColl("db-aigov2-ratings"),
-    FIRM ? readColl(MINE).catch(function(){ return { docs: {} }; }) : Promise.resolve({ docs: {} })]);
+    FIRM ? readColl(MINE).catch(function(){ return { docs: {} }; }) : Promise.resolve({ docs: {} }),
+    readColl("db-aigov-received").catch(function(){ return { docs: {} }; })]);
 }).then(function(res){
   if (!res) return;
   var subs = res[0].docs, keys = Object.keys(subs), rates = res[1].docs;
@@ -207,6 +206,9 @@ else (RS.requireSignIn ? RS.requireSignIn({ toolName: "AI Governance Submission 
   var st = JSON.parse(JSON.stringify(subs[ROW])), r = rates[ROW] || {};
   st.rate = r.rate || {}; st.signoff = r.signoff || {}; st.prodReview = r.prodReview || null; st.outcome = r.outcome || null; st.__had = JSON.parse(JSON.stringify(st.signoff));
   st.view = /assessor/.test(location.hash) ? "assessor" : "company";
+  Object.keys(res[3].docs || {}).forEach(function(k){ var r = res[3].docs[k]; if (r && String(r.row) === String(ROW)) KEPT[r.docId] = r; });
+  (st.docs || []).forEach(function(d){ if (KEPT[d.id] && KEPT[d.id].aka && !d.aka) d.aka = KEPT[d.id].aka; });
+  if (window.DocView) window.DocView.init({ load: loadDoc, docs: function(){ return (st.docs || []).map(function(d){ return { id: d.id, name: d.name, aka: d.aka, received: d.received !== false, stored: !!KEPT[d.id] }; }); } });
   document.title = st.prod.org + " · AI Governance Submission (Version 2)";
   $("bandnote").textContent = (st.runThrough ? st.runThrough + " " : "") + bandText();
   window.AIG2.start(st, { mode: "live", me: me, readOnly: true, readOnlyAssessor: !canWrite, save: save, openDoc: openDoc });
