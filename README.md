@@ -118,6 +118,12 @@ then looked perfect and silently could not save. That is what the build is for.
   (3 idle), the Playbook's test-email check every 2 minutes for up to 20; nothing while a tab is hidden, one catch-up
   read when it shows again. `tests/rate-limit.js` forces a 429 and checks the change is kept and saved after.
 
+**Page errors** (CN-311, Dec 6, 2026): `relay-connect.js` catches script errors and unfinished requests on the page
+(`error`, `unhandledrejection`) and saves each one, at most once a day per error and 5 a page load, to collection
+`page-errors` (`data/db-page-errors.json` in cms-data: message, where, view, first, last, count; addresses are taken
+out, no names). Only someone who can save sends them; a failed save is let go and nothing is shown. cms-data's morning
+health check lists those from the last two working days in `data/health-report.json` for the Failure Watcher.
+
 **System Health** (CN-120, Nov 30, 2026): background problems are never pop-ups or banners for staff. `relay-connect.js`
 adds a System Health view under Setup, shown only to Jonna (`jcritchley@mismo.org`, by the signed-in email), with its
 count in the nav only for her. Each line is a Problem or a Warning with what is wrong, since when and what fixes it:
@@ -188,6 +194,10 @@ Every change is checked before anyone relies on it (`.github/workflows/checks.ym
   page's safety list (Content-Security-Policy, CN-227).
 - `tests/click-through.js`: opens every view and record panel with empty records, at desktop and
   phone width, light and dark, and fails on any script error or a NaN on screen.
+  It also scans every view, record panel and panel tab (and a made-up company's panel), in light and dark, and each
+  page beside the CMS, with axe-core (WCAG 2.1 A and AA: labels, names, contrast, keyboard use), and fails on any
+  problem it finds (CN-311, Dec 6, 2026). It checks that a script error on an editor's screen is saved once, with no
+  email address, to `data/db-page-errors.json`.
 - `tests/rate-limit.js`: a forced 429 on a save keeps the change, pauses reads, shows the quiet line,
   and saves it after the pause; and the read timings are 2 / 3 / 15 minutes.
 - No test assumes today's date (CN-275): `tests/clock.js` takes `TEST_NOW` (for example

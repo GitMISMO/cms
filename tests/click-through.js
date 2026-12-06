@@ -4,13 +4,26 @@
    here touches the real records or saves anything. The full click-through with the real records
    runs in cms-data, which is private.
 
-   Run: node tests/click-through.js   (needs playwright and its Chromium) */
+   It also scans every view, record panel and panel tab, in light and dark, and the pages beside the CMS, for
+   accessibility problems with axe-core (CN-311, cms-a11y, Dec 6, 2026: WCAG 2.1 A and AA rules, among them labels,
+   names, contrast and keyboard use) and fails on any it finds.
+
+   Run: node tests/click-through.js   (needs playwright and its Chromium, and axe-core) */
 "use strict";
 const { chromium } = require("playwright");
 const CLOCK = require("./clock.js");
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
+const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+const A11Y_RULES = { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, preload: false };  /* preload off: it fetches stylesheets, which the page safety list rightly refuses */
+/* Accessibility scan of what is on screen now: one line per rule broken, with up to three places it is broken. */
+async function a11y(page) {
+  if (!(await page.evaluate(() => !!window.axe))) await page.evaluate(AXE);
+  const r = await page.evaluate(o => window.axe.run(document, o), A11Y_RULES);
+  return r.violations.map(v => "accessibility: " + v.id + " (" + v.impact + ", " + v.nodes.length + "): " + v.help + " at " +
+    v.nodes.slice(0, +(process.env.A11Y_SHOW || 3)).map(n => n.target.join(" ") + ((n.any[0] && n.any[0].data && n.any[0].data.contrastRatio) ? " " + n.any[0].data.contrastRatio + ":1 " + n.any[0].data.fgColor + " on " + n.any[0].data.bgColor : "")).join(" | "));
+}
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json" };
 
 /* The shared Back-button helper (resources.mismo.org/assets/back.js, owned by Forms and shared pages) is tested as it
@@ -31,7 +44,7 @@ async function serve(page, records, opts) {
     const u = new URL(route.request().url());
     if (u.hostname === "resources.mismo.org") {
       if (u.pathname === "/assets/session.js") return route.fulfill({ contentType: "application/javascript", body:
-        "window.ResourcesSession={token:()=>'t',canEdit:()=>false,current:()=>({name:'Test Person',email:'" + (opts.email || "test@mismo.org") + "'}),requireAccess:()=>Promise.resolve(),mount:()=>{}};" });
+        "window.ResourcesSession={token:()=>'t',canEdit:()=>" + (opts.canEdit ? "true" : "false") + ",current:()=>({name:'Test Person',email:'" + (opts.email || "test@mismo.org") + "'}),requireAccess:()=>Promise.resolve(),mount:()=>{}};" });
       if (u.pathname === "/assets/back.js") return route.fulfill({ contentType: "application/javascript", body: await backJs() });
       if (u.pathname.startsWith("/cms/")) {
         let f = path.join(ROOT, u.pathname.slice(5) || "index.html");
@@ -43,6 +56,7 @@ async function serve(page, records, opts) {
     if (/lambda-url\.[\w-]+\.on\.aws$/.test(u.hostname)) {
       if (opts.fail && opts.fail.test(u.pathname)) return route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"TEST_FAIL"}' });
       if (opts.files) for (const k of Object.keys(opts.files)) if (u.pathname.endsWith("/data/" + k)) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ data: opts.files[k], sha: null }) });
+      if (opts.onWrite && route.request().method() === "PUT") { opts.onWrite(u.pathname, route.request().postDataJSON()); return route.fulfill({ contentType: "application/json", body: '{"sha":"s2"}' }); }
       if (route.request().method() !== "GET") return route.fulfill({ status: 403, contentType: "application/json", body: '{"error":"VIEW_ONLY"}' });
       if (/\/file\/portal-data\.json$/.test(u.pathname)) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ content: Buffer.from(records).toString("base64") }) });
       if (/\/data\/db-/.test(u.pathname)) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { docs: {} }, sha: null }) });
@@ -66,7 +80,7 @@ async function serve(page, records, opts) {
     await serve(page, "{}");
     await page.goto("https://resources.mismo.org/cms/");
     await page.waitForSelector("#cms-cover", { state: "detached", timeout: 30000 }).catch(() => errs.push("the page never finished loading"));
-    const mark = async name => { steps++; if (errs.length) { failures += errs.length; errs.splice(0).forEach(e => console.log("PROBLEM  " + width + "px " + scheme + " @ " + name + ": " + e)); } };
+    const mark = async name => { steps++; (await a11y(page)).forEach(e => errs.push(e)); if (errs.length) { failures += errs.length; errs.splice(0).forEach(e => console.log("PROBLEM  " + width + "px " + scheme + " @ " + name + ": " + e)); } };
     await mark("load");
     const views = await page.$$eval("[data-view]", b => [...new Set(b.map(x => x.getAttribute("data-view")))]);
     for (const v of views) {
@@ -121,6 +135,13 @@ async function serve(page, records, opts) {
       /* a panel: Back closes it first and stays on the page, then goes to the page before */
       await openRecord(); st = await state();
       if (!st.panel) problem("the company did not open in the record panel");
+      else {                                       /* a company's panel and each of its tabs, scanned (CN-311) */
+        (await a11y(page)).forEach(e => problem("company panel: " + e));
+        for (const t of await page.$$eval("#d-body [data-dtab]", b => b.map(x => x.getAttribute("data-dtab"))).catch(() => [])) {
+          await page.evaluate(t => { const b = document.querySelector('#d-body [data-dtab="' + t + '"]'); if (b) b.click(); }, t); await page.waitForTimeout(700);   /* let the tab's fade-in finish */
+          (await a11y(page)).forEach(e => problem("company panel tab " + t + ": " + e));
+        }
+      }
       await back(); st = await state(); if (st.panel || st.view !== "records") problem("Back should close the panel and stay on Companies: " + JSON.stringify(st));
       await back(); st = await state(); if (st.view !== start) problem("Back after the panel should go to the page before Companies: " + JSON.stringify(st));
       /* closing the panel with its X leaves no step behind */
@@ -174,6 +195,41 @@ async function serve(page, records, opts) {
     steps++;
     if (errs.length) { failures += errs.length; errs.forEach(e => console.log("PROBLEM  System Health (" + who + "): " + e)); }
     await ctx.close();
+  }
+  /* Page errors reach the health report (CN-311, cms-errs): an error on an editor's screen is saved once, to
+     data/db-page-errors.json, with no email address in it; the same error again the same day saves nothing more. */
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    await CLOCK.set(ctx);
+    const page = await ctx.newPage();
+    const saved = [];
+    await serve(page, "{}", { canEdit: true, onWrite: (p, body) => { if (/db-page-errors$/.test(p)) saved.push(body); } });
+    await page.goto("https://resources.mismo.org/cms/");
+    await page.waitForSelector("#cms-cover", { state: "detached", timeout: 30000 }).catch(() => {});
+    const problem = msg => { failures++; console.log("PROBLEM  page errors: " + msg); };
+    await page.evaluate(() => { for (let i = 0; i < 2; i++) window.dispatchEvent(new ErrorEvent("error", { message: "Test failure for someone@example.com", filename: location.href, lineno: 1 })); });
+    await page.waitForTimeout(3500);
+    steps++;
+    const docs = saved.length ? Object.values((saved[saved.length - 1].content || {}).docs || {}) : [];
+    if (saved.length !== 1) problem("expected one save of the error, got " + saved.length);
+    else if (!docs.length || !/Test failure for \(address\)/.test(docs[0].message) || docs[0].count !== 1 || !docs[0].first || !docs[0].last) problem("the saved error is not as expected: " + JSON.stringify(docs));
+    if (JSON.stringify(saved).includes("@")) problem("an email address was saved with the error");
+    await ctx.close();
+  }
+  /* The pages beside the CMS (CN-311): each opened with empty records, light and dark, and scanned. */
+  for (const f of fs.readdirSync(ROOT).filter(f => f.endsWith(".html") && f !== "index.html").sort()) {
+    for (const scheme of ["light", "dark"]) {
+      const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, colorScheme: scheme });
+      await CLOCK.set(ctx);
+      const page = await ctx.newPage();
+      await serve(page, "{}");
+      await page.goto("https://resources.mismo.org/cms/" + f).catch(() => {});
+      await page.waitForTimeout(1500);
+      steps++;
+      const found = await a11y(page).catch(e => ["could not be scanned: " + e.message]);
+      if (found.length) { failures += found.length; found.forEach(e => console.log("PROBLEM  " + f + " " + scheme + ": " + e)); }
+      await ctx.close();
+    }
   }
   await browser.close();
   console.log(steps + " steps, " + failures + " problem(s).");

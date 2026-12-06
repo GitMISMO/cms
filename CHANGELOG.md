@@ -5,6 +5,8 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 6:** Easier to read: the grey secondary text, the amber and green text and the stage owner labels are darker in the light theme, so every screen passes the accessibility contrast check. The automatic checks now scan every screen for accessibility problems (labels, contrast, keyboard use) and fail if they find one.
+- **Dec 6:** A script error on someone's screen is now noted (once a day per error, with no name) and reaches the morning health check, so the Failure Watcher sees it. Nothing changes on screen.
 - **Dec 6:** A Mark License Agreement declined in DocuSign now moves the certification to Certified without a licence, with the decline (and DocuSign’s reason, when it gives one) on the record. No “Is Signed” email and no service mark go for it.
 - **Dec 6:** A Mark License Agreement still out with the signer is resent through DocuSign once a week on its own, until they sign it or decline it from the DocuSign email. Its card only comes to Needs You after 4 weekly resends with no answer, not just for 30 quiet days. A renewal waiting on its renewal notice works the same way: the notices keep going, and it comes to Needs You at 30 days before the anniversary or after 4 unanswered notices.
 - **Dec 6:** System Health (Jonna only) now lists any certification record file over 70% of the 1 MB the relay can save, from the morning health check, which also tells the Failure Watcher, so a file is split before a save is ever refused (CN-275).

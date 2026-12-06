@@ -580,6 +580,42 @@
       }
     };
   }
+  /* ---------- Page errors to the health report (CN-311, cms-errs, approved by Jonna Dec 5, 2026) ----------
+     A script error on someone's screen used to stay on that screen. Each one is now saved, at most once a day per
+     error, to data/db-page-errors.json (collection page-errors: { message, where, view, first, last, count }; no
+     names or email addresses); cms-data's morning health check lists the ones from the last two working days in
+     data/health-report.json, so the Failure Watcher sees them. Only someone who can save sends them (View is refused
+     by the relay anyway), at most 5 different errors a page load, and nothing is ever shown to the person: a save
+     that fails is let go. The browser's own noise (ResizeObserver, "Script error." from another site's script) is
+     left out. Kept 30 days; older ones are dropped on the next save. */
+  var PE_SENT = {}, PE_COUNT = 0, PE_KEEP = 30 * 864e5;
+  function peHash(t) { var h = 0; for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+  function pageError(message, where) {
+    try {
+      message = String(message || '').replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '(address)').slice(0, 300);
+      if (!message || /ResizeObserver loop|^Script error\.?$/i.test(message)) return;
+      if (!(RS && RS.canEdit && RS.canEdit(PROJECT))) return;
+      var day = new Date().toISOString().slice(0, 10), id = day + '-' + peHash(message);
+      if (PE_SENT[id] || PE_COUNT >= 5) return;
+      PE_SENT[id] = 1; PE_COUNT++;
+      var view = ''; try { var on = document.querySelector('#mismonav button.navlink[aria-current="page"]'); view = on ? on.getAttribute('data-view') || '' : ''; } catch (e) {}
+      var now = new Date().toISOString(), body = { message: message, where: String(where || '').replace(/^https:\/\/resources\.mismo\.org/, '').slice(0, 160), view: view, page: location.pathname.replace(/^.*\//, '') || 'index.html' };
+      var go = function (tries) {
+        return call('GET', '/data/' + fileOf('page-errors')).then(function (r) {
+          var docs = (r.status === 200 && r.json.data && r.json.data.docs) || {}, cut = Date.now() - PE_KEEP;
+          Object.keys(docs).forEach(function (k) { var d = docs[k] || {}; if (!(Date.parse(d.last || d.first || '') > cut)) delete docs[k]; });
+          var d = docs[id] || { first: now, count: 0 };
+          docs[id] = Object.assign({}, d, body, { last: now, count: (d.count || 0) + 1 });
+          return call('PUT', '/data/' + fileOf('page-errors'), { content: { docs: docs }, sha: r.status === 200 ? r.json.sha : null });
+        }).then(function (r) { if (r.status === 409 && tries < 3) return go(tries + 1); });
+      };
+      setTimeout(function () { go(0).catch(function () {}); }, 1500);
+    } catch (e) { /* never let the reporter itself throw */ }
+  }
+  window.addEventListener('error', function (ev) { pageError(ev && (ev.message || (ev.error && ev.error.message)), ev && ev.filename ? ev.filename + ':' + (ev.lineno || 0) : ''); });
+  window.addEventListener('unhandledrejection', function (ev) { var r = ev && ev.reason; pageError('A request did not finish: ' + ((r && (r.message || r.code)) || String(r || 'unknown')), ''); });
+  window.CMS_PAGE_ERROR = pageError;
+
   var db = {
     collection: function (name) {
       return Object.assign(query(name, {}), {

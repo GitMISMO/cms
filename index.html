@@ -19,8 +19,8 @@
     --sky:#74bfeb; --sky-soft:#94c8e9; --sky-wash:#dcedf8;
     --ground:#f1f6fa; --surface:#ffffff; --surface-2:#f6fafd; --surface-3:#e9f1f8;
     --border:#d5e2ed; --border-strong:#adc4d6; --rule:#e5eef5;
-    --ink:#0d314c; --ink-2:#456179; --ink-3:#7794aa;
-    --good:#0f7b5c; --bad:#b3372c; --warn:#a2701a;
+    --ink:#0d314c; --ink-2:#456179; --ink-3:#56708a; /* CN-311: 4.5:1 on every light surface (was #7794aa, 3.2:1) */
+    --good:#0b6b4f; --bad:#b3372c; --warn:#7f5610;
     --c1:#2477b8; --c2:#eb6834; --c3:#1baf7a; --c4:#eda100; --c5:#e87ba4; --c6:#008300;
     --tab-active:#ffffff; --chip:#eef4f9; --track:#e9f1f8;
     --side-bg:#0d314c; --side-ink:rgba(255,255,255,.76); --side-strong:#ffffff;
@@ -3045,7 +3045,7 @@ body.as-firm #mast-firm, body.as-firm #money-sync{display:none !important;}
   .pk-lcc{border:1px solid var(--border); border-left:4px solid var(--k); border-radius:8px; padding:12px 14px; background:var(--surface); transition:box-shadow .14s;}
   .pk-lcc.focus{box-shadow:0 0 0 2px var(--sky);}
   .pk-lch{display:flex; align-items:center; gap:8px; justify-content:space-between;} .pk-lch b{font-size:14px;}
-  .pk-lcm{font-size:12px; color:var(--ink-3); margin-top:3px;} .pk-lcwho{font-weight:700; color:var(--k);}
+  .pk-lcm{font-size:12px; color:var(--ink-3); margin-top:3px;} .pk-lcwho{font-weight:700; color:color-mix(in srgb,var(--k) 45%,var(--ink));} /* CN-311: readable on white and navy */
   .pk-lcnx{display:flex; flex-wrap:wrap; gap:5px; margin-top:9px; align-items:center;}
   .pk-lcnx small{width:100%; font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-3);}
   .pk-lcto{font:inherit; font-size:11.5px; padding:3px 8px; border:1px solid var(--border); border-radius:5px; background:var(--surface-2); color:var(--ink-2); cursor:pointer; white-space:nowrap;}
@@ -11805,7 +11805,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
        so the panel's Paid box and Save the Invoice did nothing (found 29 Oct 2026). */
     function rnLinkNote(key) {
         var st = rnLinkState(key);
-        if (!st.open) return '<div class="pc-note" style="margin-top:8px;border-left:3px solid var(--warn,#a2701a);padding-left:10px"><b>This link is closed.</b> It opens again by itself on ' + esc(fmt(st.opensOn)) + ', 120 days before the anniversary. The company sees only that the page is closed.' + (canWrite ? '<div class="na-acts" style="margin-top:8px"><button class="lc-btn" type="button" data-rnreopen="' + esc(key) + '">Turn the Link Back On for 30 Days</button></div>' : "") + "</div>";
+        if (!st.open) return '<div class="pc-note" style="margin-top:8px;border-left:3px solid var(--warn,#7f5610);padding-left:10px"><b>This link is closed.</b> It opens again by itself on ' + esc(fmt(st.opensOn)) + ', 120 days before the anniversary. The company sees only that the page is closed.' + (canWrite ? '<div class="na-acts" style="margin-top:8px"><button class="lc-btn" type="button" data-rnreopen="' + esc(key) + '">Turn the Link Back On for 30 Days</button></div>' : "") + "</div>";
         if (st.reopenedUntil) return '<div class="pc-note" style="margin-top:8px">Turned back on until ' + esc(fmt(st.reopenedUntil)) + ".</div>";
         if (st.closesOn) return '<div class="pc-note" style="margin-top:8px">This renewal is finished, so the link closes on ' + esc(fmt(st.closesOn)) + " and opens again on " + esc(fmt(st.opensOn)) + ".</div>";
         return "";
