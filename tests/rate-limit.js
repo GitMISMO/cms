@@ -4,12 +4,14 @@
    during the pause must not reach the relay, and the same change must be sent and saved once the pause is over.
    Also checks the read timings: busy records every 2 minutes (3 when idle), the Activity log every 15. */
 const { chromium } = require("playwright");
+const CLOCK = require("./clock.js");
 const fs = require("fs"), path = require("path");
 const ROOT = path.join(__dirname, "..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json" };
 
 (async () => {
   const browser = await chromium.launch(), page = await browser.newPage();
+  await CLOCK.set(page);
   let failures = 0; const problem = m => { failures++; console.log("PROBLEM  " + m); };
   const calls = { get: 0, put: 0, saved: null };
   let limitedOnce = false;

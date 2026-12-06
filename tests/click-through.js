@@ -7,6 +7,7 @@
    Run: node tests/click-through.js   (needs playwright and its Chromium) */
 "use strict";
 const { chromium } = require("playwright");
+const CLOCK = require("./clock.js");
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
@@ -57,6 +58,7 @@ async function serve(page, records, opts) {
   let failures = 0, steps = 0;
   for (const [width, scheme] of [[1400, "light"], [390, "dark"]]) {
     const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
+    await CLOCK.set(ctx);
     const page = await ctx.newPage();
     const errs = [];
     page.on("pageerror", e => errs.push("script error: " + e.message));
@@ -89,6 +91,7 @@ async function serve(page, records, opts) {
      One made-up company, so there is a record to open. Clicks are real clicks: only what a person does makes a step. */
   {
     const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    await CLOCK.set(ctx);
     const page = await ctx.newPage();
     const errs = [];
     page.on("pageerror", e => errs.push("script error: " + e.message));
@@ -135,10 +138,11 @@ async function serve(page, records, opts) {
      in the page; Jonna sees System Health under Setup with a count, a Problem line for each. */
   for (const who of ["staff", "jonna"]) {
     const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    await CLOCK.set(ctx);
     const page = await ctx.newPage();
     const errs = [];
     page.on("pageerror", e => errs.push("script error: " + e.message));
-    const old = new Date(Date.now() - 10 * 864e5).toISOString();
+    const old = new Date(CLOCK.now() - 10 * 864e5).toISOString();
     await serve(page, "{}", { email: who === "jonna" ? "jcritchley@mismo.org" : "staff.person@mismo.org", fail: /\/data\/pricing$/, files: { "mismo-money-paid": { writtenAt: old } } });
     await page.goto("https://resources.mismo.org/cms/");
     await page.waitForSelector("#cms-cover", { state: "detached", timeout: 40000 }).catch(() => errs.push("the page never finished loading"));

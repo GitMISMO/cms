@@ -765,6 +765,18 @@
         var n = d.approvals ? Object.keys(d.approvals).length : 0;
         paint('ms-out', 'Sent', d.writtenAt || null, n ? n + ' approvals' : '', Infinity); // the date approvals last changed: never "older than expected" (27 Oct 2026)
       }, function () { paint('ms-out', 'Sent', null, '', 30); });
+      /* storage watch (CN-275, Dec 6, 2026): the morning health check measures every record file against 70% of the
+         relay's 1 MB limit; each one over it (or a growing log past half) is a line here, from data/health-report.json */
+      if (isJonna()) call('GET', '/data/health-report').then(function (r) {
+        var d = r.status === 200 && r.json && r.json.data || {}, any = false;
+        (d.problems || []).forEach(function (p) {
+          if (!p || !/^storage-/.test(String(p.key || ''))) return;
+          any = true;
+          healthSet('store:' + p.key, p.level === 'red' ? 'problem' : 'warning', String(p.note || ''),
+            'Found by the morning health check' + (p.since ? ' (listed since ' + String(p.since).slice(0, 10) + ')' : '') + ', which also tells the Failure Watcher. Split the file or roll it into one file per month in cms-data, with its readers updated.');
+        });
+        if (!any && d.checkedAt) { OK_ROWS['storage'] = 'Every record file is under 70% of the relay’s 1 MB limit (checked ' + String(d.checkedAt).slice(0, 10) + ').'; drawHealth(); }
+      }, function () {});
     } catch (e) { if (window.console) console.error('MISMO Money sync:', e); }
   }
   var PAGES = {

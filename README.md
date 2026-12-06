@@ -123,7 +123,8 @@ adds a System Health view under Setup, shown only to Jonna (`jcritchley@mismo.or
 count in the nav only for her. Each line is a Problem or a Warning with what is wrong, since when and what fixes it:
 a records file that could not be read at the start (Problem), a collection never loaded (Problem) or whose last 3
 reads failed (Warning), GitHub's hourly limit pausing reads (Warning), and MISMO Money's payments older than 3 days
-(Problem; the nav foot's dot turns amber only for Jonna). Staff see only messages about their own action, worded calmly
+(Problem; the nav foot's dot turns amber only for Jonna), and the storage watch (CN-275): each `storage-*` problem in
+cms-data `data/health-report.json` (a record file over 716,800 bytes, Problem; a growing log past half of 1 MB, Warning). Staff see only messages about their own action, worded calmly
 and naming no flow, job or feed, plus one quiet line at the top of the page when records they are looking at did not
 load. Add any new background check here (`healthSet` / `healthClear`), never as a toast. `tests/click-through.js`
 checks the view shows for Jonna only and that a failed read makes no pop-up.
@@ -189,6 +190,9 @@ Every change is checked before anyone relies on it (`.github/workflows/checks.ym
   phone width, light and dark, and fails on any script error or a NaN on screen.
 - `tests/rate-limit.js`: a forced 429 on a save keeps the change, pauses reads, shows the quiet line,
   and saves it after the pause; and the read timings are 2 / 3 / 15 minutes.
+- No test assumes today's date (CN-275): `tests/clock.js` takes `TEST_NOW` (for example
+  `TEST_NOW=2026-12-31T16:00:00Z node tests/click-through.js`), starts every test page's clock there and gives the
+  test the same moment for its sample dates. Run the browser tests at a month-end and at Dec 31 after changing them.
 
 The company-name check, and the full click-through with the real records, run in `cms-data`
 (private), because the company list cannot be written down here.
