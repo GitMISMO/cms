@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 6:** Documents a company uploads on its renewal page are now kept in their own small files, with the answers pointing to them, so a renewal's answers never grow past the 1 MB the records can hold. Snapdocs' eClosing renewal answers went from 1.6 MB to 9 KB with both its documents kept exactly as sent, and the MACTS questionnaire answers are kept in two parts. Nothing looks different (CN-329).
 - **Dec 6:** Easier to read: the grey secondary text, the amber and green text and the stage owner labels are darker in the light theme, so every screen passes the accessibility contrast check. The automatic checks now scan every screen for accessibility problems (labels, contrast, keyboard use) and fail if they find one.
 - **Dec 6:** A script error on someone's screen is now noted (once a day per error, with no name) and reaches the morning health check, so the Failure Watcher sees it. Nothing changes on screen.
 - **Dec 6:** A Mark License Agreement declined in DocuSign now moves the certification to Certified without a licence, with the decline (and DocuSign’s reason, when it gives one) on the record. No “Is Signed” email and no service mark go for it.
