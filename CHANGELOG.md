@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 6:** A Mark License Agreement still out with the signer is resent through DocuSign once a week on its own, until they sign it or decline it from the DocuSign email. Its card only comes to Needs You after 4 weekly resends with no answer, not just for 30 quiet days. A renewal waiting on its renewal notice works the same way: the notices keep going, and it comes to Needs You at 30 days before the anniversary or after 4 unanswered notices.
 - **Dec 6:** System Health (Jonna only) now lists any certification record file over 70% of the 1 MB the relay can save, from the morning health check, which also tells the Failure Watcher, so a file is split before a save is ever refused (CN-275).
 - **Dec 6:** Every CMS page now has a page safety list (Content-Security-Policy): the browser only runs code from MISMO's own site and the places the page already uses, and only sends data to MISMO's relay and file stores, so an injected script can't run or send records anywhere else. Nothing on the page looks or works differently (CN-227).
 - **Dec 5:** Health alerts now go to the Failure Watcher, which emails Jonna only when she needs to approve something. The morning health check no longer emails certifications@ or opens a "System Health Check" issue in GitHub; it writes its findings to the records for the watcher. System Health in the CMS and the Assessor Portal is unchanged, and every email to companies, assessors and staff is unchanged (CN-180).

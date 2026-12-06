@@ -5811,7 +5811,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                 + (L.resentAt ? " Last resent " + esc(fmt(String(L.resentAt).slice(0, 10))) + (L.resentBy ? " by " + esc(L.resentBy) : "") + "." : "");
             var pend = !!(L.resendAsked && L.resendAsked.at && (!L.resentAt || L.resendAsked.at > L.resentAt));
             var todo = pend ? "A resend is on its way (asked " + esc(fmt(String(L.resendAsked.at).slice(0, 10))) + " by " + esc(L.resendAsked.by || "MISMO") + "); it goes in business hours. Nothing else to do unless they still do not sign."
-                : "Press <b>Resend the DocuSign</b> to send " + first + " a fresh signing email. Once they sign, Brian signs and it moves to Certified by itself. If " + first + " is the wrong person, open the record and change the signer.";
+                : "DocuSign resends it to " + first + " every week on its own, and they can sign or decline from that email. This card comes back after 4 weekly resends with no answer. Press <b>Resend the DocuSign</b> to send one now. Once they sign, Brian signs and it moves to Certified by itself. If " + first + " is the wrong person, open the record and change the signer.";
             var rtip = pend ? "A resend is already on its way (asked " + esc(fmt(String(L.resendAsked.at).slice(0, 10))) + " by " + esc(L.resendAsked.by || "MISMO") + "). It goes out in business hours."
                 : "Sends " + who + " a fresh DocuSign email to sign the Mark License Agreement. Same agreement, nothing changes. It goes out in business hours and the card shows when it went.";
             return { what: what, todo: todo, act: L.envelopeId ? { label: "Resend the DocuSign", attr: 'data-mlresend="' + f.row + '" data-tip="' + rtip + '"' + (pend ? ' disabled title="' + rtip + '"' : "") } : null };
@@ -6883,6 +6883,9 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         var st = currentState(f), since = String((moves[f.row] || {}).at || "");
         if (after && String(after) > since) since = String(after);
         var sent = (tdCoSent[String(f.row)] || []).filter((function(x) { return (!x.state || x.state === st) && x.at >= since; }));
+        /* the weekly Mark License resends count as reminders too (Jonna, 6 Dec 2026) */
+        if (st === "LicenseSent") { var cL = certFor(f), LL = cL ? licOf(cL) : null, lTo = LL && LL.signer && LL.signer.email ? [ String(LL.signer.email).toLowerCase() ] : [];
+            ((LL && LL.resends) || []).forEach((function(x) { if (x && String(x.at || "") >= since) sent.push({ t: "license-resend", at: String(x.at), to: lTo }); })); }
         (noticeLog || []).forEach((function(x) {
             /* every renewal notice counts, 01-10 as well as the 11 payment reminder (22 Nov 2026: a company sent three
                notices showed "no reminder has reached them") */
@@ -6937,9 +6940,21 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         var ce = coEscalation(f);
         if (ce) return ce;
         if (an && an.at) { var nd0 = Math.floor((Date.now() - new Date(an.at).getTime()) / 864e5); if (days == null || nd0 < days) days = nd0; }
+        if (fuAutoChasing(f)) return null;
         if (/company/i.test(w) && !/mismo/i.test(w) && days != null && days >= FU_STALE_DAYS)
             return { kind: "auto", reason: "No movement from the company in " + days + " days", nextOn: null, days: days };
         return null;
+    }
+    /* Still being chased automatically (Jonna, 6 Dec 2026: "it should continue to follow up with remote notarez
+       automatically", and a Mark License resent weekly until they sign or decline): such a card only comes to Needs You
+       through coEscalation (4 unanswered reminders, or a renewal within 30 days of its anniversary), never just for
+       30 quiet days. */
+    function fuAutoChasing(f) {
+        var st = currentState(f);
+        if (st === "RenewalNoticed") return true;
+        if (st === "LicenseSent") { var c = certFor(f), L = c ? licOf(c) : null;
+            return !!(L && L.envelopeId && /^(sent|delivered)$/.test(String(L.status || "").toLowerCase()) && L.autoRemind !== false); }
+        return false;
     }
     function fuDue(x) { return !!x && (!x.nextOn || x.nextOn <= fuToday()); }
     function fuRows() {
