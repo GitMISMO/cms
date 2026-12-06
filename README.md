@@ -160,6 +160,16 @@ names and their shape, or update the job in the same change. What is sent to Ant
 (contacts' emails and phones taken out) and the documents uploaded to the CMS for it. It never writes an assessor's level
 and never replaces an existing `review`. Details: `cms-data` README.
 
+**Page safety list** (CN-227, Dec 6, 2026): every page here carries a Content-Security-Policy as its first tag after
+`<meta charset>`, naming the only places it may load code from or send data to: this site, the relay, Google Fonts, and
+(only the pages that preview documents) cdnjs for the Word and Excel readers; files may be fetched from MISMO's SharePoint
+and Higher Logic's download store. Images may come from any https address (company logos). No `eval`. When a page starts
+using a new place, add it to that page's list in the same change, or the browser refuses it. `tests/check-public.py` fails
+if a page has no list, if it comes after a script, or if it lets code or data go anywhere. In browser tests use
+`page.evaluate` in a loop rather than `page.waitForFunction`, which needs eval and is refused.
+
+**Personal data**: what the CMS holds, where, and how long, is in `DATA-INVENTORY.md` in `cms-data` (CN-227).
+
 ## How this is updated
 
 **This repository is the only source of the page (since 7 November 2026).** Change `index.html`,
@@ -173,7 +183,8 @@ Every change is checked before anyone relies on it (`.github/workflows/checks.ym
 - `tests/check-scripts.js`: every script parses, and no function is defined twice in one scope
   (the later one silently replaces the earlier one everywhere).
 - `tests/check-public.py`: what the export used to guard: no contact address, invoice number or
-  dollar figure, empty record keys, the four sign-in and save hooks, lowercase collection ids.
+  dollar figure, empty record keys, the four sign-in and save hooks, lowercase collection ids; and every
+  page's safety list (Content-Security-Policy, CN-227).
 - `tests/click-through.js`: opens every view and record panel with empty records, at desktop and
   phone width, light and dark, and fails on any script error or a NaN on screen.
 - `tests/rate-limit.js`: a forced 429 on a save keeps the change, pauses reads, shows the quiet line,

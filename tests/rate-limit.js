@@ -62,7 +62,9 @@ const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "
   const readDuring = await page.evaluate(() => window.CMS_READ("anything").then(v => v === null ? "null" : "data"));
   if (calls.get !== before) problem("a read during the pause reached the relay");
   if (readDuring !== "null") problem("a read during the pause should come back empty");
-  await page.waitForFunction(() => window.__state !== "pending", null, { timeout: 15000 }).catch(() => {});
+  /* polled with page.evaluate, not page.waitForFunction: waitForFunction compiles its test with eval, which the page
+     safety list (Content-Security-Policy, CN-227) rightly refuses, so it gave up at once */
+  for (const end = Date.now() + 15000; Date.now() < end && await page.evaluate(() => window.__state === "pending"); ) await page.waitForTimeout(250);
   st = await page.evaluate(() => ({ s: window.__state, note: !!document.getElementById("relay-limit-note") }));
   if (st.s !== "saved") problem("after the pause the save should have gone through, but it is " + st.s);
   if (calls.put !== 2) problem("expected the save to be sent twice (limited, then saved), sent " + calls.put);
