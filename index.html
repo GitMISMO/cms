@@ -5811,7 +5811,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                 + (L.resentAt ? " Last resent " + esc(fmt(String(L.resentAt).slice(0, 10))) + (L.resentBy ? " by " + esc(L.resentBy) : "") + "." : "");
             var pend = !!(L.resendAsked && L.resendAsked.at && (!L.resentAt || L.resendAsked.at > L.resentAt));
             var todo = pend ? "A resend is on its way (asked " + esc(fmt(String(L.resendAsked.at).slice(0, 10))) + " by " + esc(L.resendAsked.by || "MISMO") + "); it goes in business hours. Nothing else to do unless they still do not sign."
-                : "DocuSign resends it to " + first + " every week on its own, and they can sign or decline from that email. This card comes back after 4 weekly resends with no answer. Press <b>Resend the DocuSign</b> to send one now. Once they sign, Brian signs and it moves to Certified by itself. If " + first + " is the wrong person, open the record and change the signer.";
+                : "DocuSign resends it to " + first + " every week on its own, and they can sign or decline from that email (a decline moves it to Certified without a licence). This card comes back after 4 weekly resends with no answer. Press <b>Resend the DocuSign</b> to send one now. Once they sign, Brian signs and it moves to Certified by itself. If " + first + " is the wrong person, open the record and change the signer.";
             var rtip = pend ? "A resend is already on its way (asked " + esc(fmt(String(L.resendAsked.at).slice(0, 10))) + " by " + esc(L.resendAsked.by || "MISMO") + "). It goes out in business hours."
                 : "Sends " + who + " a fresh DocuSign email to sign the Mark License Agreement. Same agreement, nothing changes. It goes out in business hours and the card shows when it went.";
             return { what: what, todo: todo, act: L.envelopeId ? { label: "Resend the DocuSign", attr: 'data-mlresend="' + f.row + '" data-tip="' + rtip + '"' + (pend ? ' disabled title="' + rtip + '"' : "") } : null };
@@ -16073,7 +16073,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         sent: "DocuSign has it and the signer has been emailed.",
         delivered: "The signer has opened the envelope but not signed it yet.",
         signed: "Executed.",
-        declined: "The signer declined. Nothing about the certification changes.",
+        declined: "The signer declined. The certification moved to Certified without a licence, and no service mark was sent.",
         voided: "The envelope was voided before it was signed.",
         needs_contact: "The certification was approved and this is ready to go, but there is " + "no email address on the company record to send it to. Add one below and it " + "goes straight out.",
         check: "A send was started but no clear answer came back from DocuSign, so it was not sent again. " + "Look in DocuSign for an envelope to the signer. If there is none, send it again below."
