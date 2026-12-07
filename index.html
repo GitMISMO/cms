@@ -4643,6 +4643,34 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         if (!membership || !membership.companies) return null;
         return membership.companies[org] || null;
     }
+    /* The renewal fee shown beside the anniversary date on the record, so whoever raises the
+       invoice can read it straight off. A recorded quotation or invoice wins; otherwise the
+       price list at the certification's size, with the non-member surcharge when the company
+       is not a member. Membership not recorded: the member price, with the other figure. */
+    function renewalFee(c) {
+        if (!c || !c.program) return null;
+        var q = quotes[certKey(c)] || null;
+        if (q && q.amount != null) {
+            var inv = q.orderState === "invoice";
+            return { amount: q.amount, text: money(q.amount), basis: (inv ? "Invoiced" : "Quoted") + (q.number ? " on " + q.number : "") };
+        }
+        var p = expectedPrice(c.program, "renewal", renewalSize(c));
+        if (!p || p.unknownTier || p.amount == null) return { amount: null, text: "Not settled", basis: c.program === "Product" || c.program === "Consultant" ? "Set the size band to price it" : "No renewal price on the price list" };
+        var sur = surchargeApplies(c.program) ? surchargeAmount(c.program) : 0;
+        var m = memberOf(c.org), member = m && m.current ? !!m.current.member : null;
+        if (sur && member === false) return { amount: p.amount + sur, text: money(p.amount + sur), basis: "Price list, incl. " + money(sur) + " non-member surcharge" };
+        if (sur && member == null) return { amount: p.amount, text: money(p.amount), basis: "Member price; " + money(p.amount + sur) + " if not a member" };
+        return { amount: p.amount, text: money(p.amount), basis: "Price list" + (member ? ", member" : "") };
+    }
+    function feeChip(c) {
+        var fee = c && c.live ? renewalFee(c) : null;
+        return fee && fee.amount != null ? " \u00b7 " + fee.text : "";
+    }
+    function feeNoteHTML(c) {
+        var fee = c && c.live ? renewalFee(c) : null;
+        if (!fee) return "";
+        return '<div class="pc-note' + (fee.amount == null ? " bad" : "") + '"><b>Renewal fee: ' + esc(fee.text) + "</b> \u00b7 " + esc(fee.basis) + "</div>";
+    }
     function expectedFor(a) {
         if (!a || !a.program) return null;
         var p = expectedPrice(a.program, a.kind || "initial", a.size || null);
@@ -7866,7 +7894,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             $("d-title").textContent = panel.name;
             $("d-sub").textContent = live.length + " live certification" + (live.length === 1 ? "" : "s") + " · " + Object.keys(cos).length + " companies";
             $("d-body").innerHTML = live.length ? live.map((function(c) {
-                return '<button class="drow' + (c.graceExhausted ? " flag" : "") + '" type="button" data-key="' + esc(certKey(c)) + '">' + '<span class="dr-co">' + esc(c.org) + "</span>" + (c.product ? '<span class="dr-meta">' + esc(c.product) + "</span>" : "") + '<span class="dr-sub">' + (c.anniversary ? "Renews " + esc(fmt(c.anniversary)) : "No renewal date recorded") + (c.headline ? " · " + esc(c.headline) : "") + "</span>" + "</button>";
+                return '<button class="drow' + (c.graceExhausted ? " flag" : "") + '" type="button" data-key="' + esc(certKey(c)) + '">' + '<span class="dr-co">' + esc(c.org) + "</span>" + (c.product ? '<span class="dr-meta">' + esc(c.product) + "</span>" : "") + '<span class="dr-sub">' + (c.anniversary ? "Renews " + esc(fmt(c.anniversary)) + (function () { var fee = renewalFee(c); return fee && fee.amount != null ? " \u00b7 " + esc(fee.text) : ""; })() : "No renewal date recorded") + (c.headline ? " · " + esc(c.headline) : "") + "</span>" + "</button>";
             })).join("") : '<div class="empty">Nothing is live in this program.</div>';
             Array.prototype.forEach.call($("d-body").querySelectorAll("[data-key]"), (function(b) {
                 b.addEventListener("click", (function() {
@@ -8016,7 +8044,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             }
             $("d-title").textContent = fc.org;
             $("d-sub").textContent = fc.program + (fc.product ? " · " + fc.product : "") + " · Full Record";
-            dHero(fc.org, [ { t: fc.program }, fc.product && fc.product !== fc.program ? { t: fc.product } : null, { t: fc.status || (fc.live ? "Active" : "Not current"), tone: fc.live ? "good" : "" }, fc.live && fc.anniversary ? { t: "Renews " + fmt(fc.anniversary), tone: renewalTone(fc) } : null ]);
+            dHero(fc.org, [ { t: fc.program }, fc.product && fc.product !== fc.program ? { t: fc.product } : null, { t: fc.status || (fc.live ? "Active" : "Not current"), tone: fc.live ? "good" : "" }, fc.live && fc.anniversary ? { t: "Renews " + fmt(fc.anniversary) + feeChip(fc), tone: renewalTone(fc) } : null ]);
             var backTo = panel.back ? panel.back.name : panel.row ? fc.org : panel.phase ? panel.phase : null;
             $("d-body").innerHTML = (backTo ? '<button class="dback" type="button" id="d-back">← Back to ' + esc(backTo) + "</button>" : "") + certBody(fc);
             wireChaseNotes($("d-body"));
@@ -8036,7 +8064,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         $("d-title").textContent = f.org;
         $("d-sub").textContent = f.program + (f.product ? " · " + f.product : "") + " · " + kindLabel(f);
         var parts = cardParts(f), inv0 = invoiceOf(f), co0 = orgOf(f.org), empt0 = ORG_FIELDS.filter(function(x) { return !x.optional && !co0[x.k]; }).length;
-        dHero(f.org, [ { t: f.program }, f.product && f.product !== f.program ? { t: f.product } : null, { t: kindLabel(f) }, c && c.anniversary ? { t: "Renews " + fmt(c.anniversary), tone: renewalTone(c) } : null ]);
+        dHero(f.org, [ { t: f.program }, f.product && f.product !== f.program ? { t: f.product } : null, { t: kindLabel(f) }, c && c.anniversary ? { t: "Renews " + fmt(c.anniversary) + feeChip(c), tone: renewalTone(c) } : null ]);
         $("d-body").innerHTML = (panel.back && panel.back.kind === "invoices" ? "" : panel.back || panel.phase ? '<button class="dback" type="button" id="d-back">← Back to ' + esc(panel.back ? panel.back.name : panel.phase) + "</button>" : "") + cjStepper(f) + dNext(f) + dTabs("rec:" + f.row, [ [ "overview", "Overview", "", qnBlock(f) + agBlock(f) + parts.overview ], [ "money", "Money", tdFeeComped(f) ? "comped" : inv0 && inv0.paid === false ? "unpaid" : "", parts.money, tdFeeComped(f) ? "good" : "warn" ], [ "cert", "The Certification", "", parts.cert ], [ "company", "The Company", empt0 ? empt0 + " empty" : "", parts.company, "warn" ] ]);
         wireHistory($("d-body"));
         if ($("d-back")) $("d-back").addEventListener("click", (function() {
@@ -9138,7 +9166,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         var whoHtml = '<div class="dcard"><div class="dcard-h"><b>Assessor and Notes</b></div>' + '<div class="pc-lab" style="margin-top:0">Assessor</div>' + '<select class="pc-input" data-assessor="' + f.row + '">' + '<option value="">Unassigned</option>' + ASSESSORS.map((function(a) {
             return "<option" + (a === assessorNow ? " selected" : "") + ">" + esc(a) + "</option>";
         })).join("") + "</select>" + '<div class="pc-lab" style="margin-top:12px;">Note</div>' + '<textarea class="pc-input" rows="2" data-note="' + f.row + '" placeholder="What happened, in your words">' + esc(moves[f.row] && moves[f.row].note || "") + "</textarea></div>";
-        var certHtml = '<div class="dcard"><div class="dcard-h"><b>Anniversary Date</b></div>' + (c ? '<input class="pc-input" type="date" data-anniv="' + f.row + '" value="' + esc(anniv) + '">' + (c.live && c.headline ? '<div class="pc-note' + (c.graceExhausted ? " bad" : "") + '">' + esc(c.headline) + "</div>" : '<div class="pc-note">Changing this moves a contractual expiry, so it asks for a reason.</div>') : '<div class="pc-note">Set when it is approved: a first certification has no anniversary until then.</div>') + "</div>" + scriptLine(f) + (c ? licPanelHTML(c) : "") + (c ? accountHistory(c) + '<button class="lc-btn ghost full" type="button" data-full="' + esc(certKey(c)) + '">Open the Full Record</button>' : "");
+        var certHtml = '<div class="dcard"><div class="dcard-h"><b>Anniversary Date</b></div>' + (c ? '<input class="pc-input" type="date" data-anniv="' + f.row + '" value="' + esc(anniv) + '">' + feeNoteHTML(c) + (c.live && c.headline ? '<div class="pc-note' + (c.graceExhausted ? " bad" : "") + '">' + esc(c.headline) + "</div>" : '<div class="pc-note">Changing this moves a contractual expiry, so it asks for a reason.</div>') : '<div class="pc-note">Set when it is approved: a first certification has no anniversary until then.</div>') + "</div>" + scriptLine(f) + (c ? licPanelHTML(c) : "") + (c ? accountHistory(c) + '<button class="lc-btn ghost full" type="button" data-full="' + esc(certKey(c)) + '">Open the Full Record</button>' : "");
         return {
             overview: followUpBlock(f) + extra + (demoOf(f) ? '<div class="dcard"><div class="dcard-h"><b>Demo</b><span>Scheduled for ' + esc(fmt(demoOf(f))) + ".</span></div></div>" : "") + moveHtml + whoHtml,
             money: feeLine(f) + invHoldBlock(f) + invoiceBlock(f) + invRemoveBlock(f) + (invHoldOf(f) ? "" : aiBlock(f)),
@@ -9228,7 +9256,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     function certCard(c) {
         var tone = !c.live ? "off" : renewalTone(c) || "live";
         var days = c.days;
-        var when = !c.live ? "Not current" : c.anniversary ? "<b>" + esc(fmt(c.anniversary)) + "</b>" : "No renewal date";
+        var when = !c.live ? "Not current" : c.anniversary ? "<b>" + esc(fmt(c.anniversary)) + "</b>" + esc(feeChip(c)) : "No renewal date";
         return '<button class="ccard ' + tone + '" type="button" data-key="' + esc(certKey(c)) + '">' + '<span class="cc-top">' + '<span class="cc-prog">' + esc(c.program) + "</span>" + (c.product && c.product !== c.program ? '<span class="cc-prod">' + esc(c.product) + "</span>" : "") + '<span class="cc-when">' + (c.live ? "Renews " : "") + when + "</span>" + "</span>" + '<span class="cc-note">' + esc(c.headline ? c.headline : !c.live ? titleOfState(c.status) || c.status : days != null ? days >= 0 ? days + " days to go" : -days + " days past due" : "Active") + (c.markLicense === "outstanding" ? " · Mark License outstanding" : "") + "</span>" + "</button>";
     }
     function companyBlock(name, onCompanyRecord) {
@@ -13183,7 +13211,10 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             value: renewalSaid(c),
             sub: c.live && c.days != null ? c.days >= 0 ? c.days + " days to go" : -c.days + " days past due" : null,
             tone: renewalTone(c)
-        }, {
+        }, c.live ? (function () {
+            var fee = renewalFee(c);
+            return fee ? { label: "Renewal Fee", value: fee.text, sub: fee.basis, tone: fee.amount == null ? "bad" : "" } : null;
+        })() : null, {
             label: "Rounds on Record",
             value: String(c.cycles),
             sub: c.completedRenewals ? c.completedRenewals + (c.completedRenewals === 1 ? " renewal" : " renewals") + " completed" : "first certification"
