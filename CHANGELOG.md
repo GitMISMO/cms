@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 7:** Renewal notices now give the renewal fee right after the anniversary date (“Your renewal fee is $2,900.”): the quoted amount once the renewal quotation is attached, otherwise the price list with the non-member surcharge. When membership isn’t on record both prices are given; when the price depends on size, no figure is given.
 - **Dec 7:** CMSP & AMSP: the Boot Camp proof an applicant attached opens straight from their card. Click the file’s name beside Proof and it opens in a new tab, instead of the card saying to go and find it in SharePoint. Other files from the form open the same way, under Files and on the person’s panel. Files from the earlier Smartsheet records are still named only.
 - **Dec 6:** The heads-up Amy and Kelly get when a certification is approved now reads as a renewal when it is one: “Renewed certification: Aven, RON”, “approved for its 6th renewal” and “6th renewal · certified since September 2020”. First certifications read as before.
 - **Dec 6:** Documents a company uploads on its renewal page are now kept in their own small files, with the answers pointing to them, so a renewal's answers never grow past the 1 MB the records can hold. Snapdocs' eClosing renewal answers went from 1.6 MB to 9 KB with both its documents kept exactly as sent, and the MACTS questionnaire answers are kept in two parts. Nothing looks different (CN-329).

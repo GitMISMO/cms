@@ -12011,6 +12011,20 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     function noticeStandards(program) {
         return program === "RON" ? "Requirements" : "Standards";
     }
+    /* The renewal fee beside the anniversary date (Jonna, 7 Dec 2026), worked out as renewal-notices.js does: the quoted
+       amount when the quotation is attached, else the price list with the non-member surcharge; both prices when membership
+       is not on record; nothing when the price depends on size or is not on the list. */
+    function noticeFeeLine(c, org) {
+        var q = quotes[certKey(c)];
+        if (q && q.amount != null) return " Your renewal fee is " + money(q.amount) + ".";
+        var p = expectedPrice(c.program, "renewal", c.size || null);
+        if (!p || p.unknownTier || p.amount == null) return "";
+        var add = surchargeAmount(c.program), m = String((org && org.membership) || "");
+        var member = /paid|current|^member\b/i.test(m) && !/non-?member|not a member/i.test(m);
+        if (add && m && !member) return " Your renewal fee is " + money(p.amount + add) + ".";
+        if (add && !m) return " Your renewal fee is " + money(p.amount) + " for MISMO members (" + money(p.amount + add) + " for non-members).";
+        return " Your renewal fee is " + money(p.amount) + ".";
+    }
     function mergeNotice(text, c, org) {
         var fam = noticeFamily(c.program);
         return String(text || "").replace(/\{\{([^}]+)\}\}/g, (function (m, f) {
@@ -12019,6 +12033,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             if (f === "Type") return c.program;
             if (f === "Primary Contact Name") return noticeGreetingName(c, org);
             if (f === "Next Certification Anniversary Date") return fmt(c.anniversary);
+            if (f === "Renewal Fee Line") return noticeFeeLine(c, org);
             if (f === "Standards or Requirements") return noticeStandards(c.program);
             return m;
         }));
