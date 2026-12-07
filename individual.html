@@ -209,6 +209,12 @@ table.pts input[type=number]{width:62px;font:12.5px var(--display);padding:3px 5
 .fee{border:1px solid var(--border);border-radius:7px;padding:8px 10px;background:var(--surface-2)}
 .fee .t{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
 .fee .v{font-size:13px;margin:2px 0 6px}
+/* what the applicant will owe once verified: a Champion comp, or the fee (Perry, Dec 7, 2026) */
+.feecall{border:1px solid var(--border);border-left:3px solid var(--warn);border-radius:7px;padding:8px 12px;margin:0 0 14px;background:var(--warn-soft)}
+.feecall.good{border-left-color:var(--good);background:var(--good-soft)}
+.feecall .t{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;font-weight:600;color:var(--warn)}
+.feecall.good .t{color:var(--good)}
+.feecall .v{font-size:13px;color:var(--ink);margin-top:2px;line-height:1.5}
 .mini{font:600 12px var(--display);border-radius:5px;padding:4px 9px;cursor:pointer;white-space:nowrap;min-width:max-content;border:1px solid var(--navy-mid);background:transparent;color:var(--navy-mid)}
 .mini:hover{background:var(--accent-soft)}
 .mini:disabled{opacity:.5;cursor:not-allowed}
@@ -882,6 +888,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     var body = h('div', { class: 'cbody' });
     if ((c.flags || []).length) body.appendChild(h('ul', { class: 'flags' }, c.flags.map(function (f) { return h('li', { text: plain(f) }); })));
     body.appendChild(facts(c));
+    body.appendChild(feeCallout(c));
     body.appendChild(pointsBlock(c, c.id, canWrite));
     var row = h('div', { class: 'btnrow' });
     var verifyText = c.program === 'AMSP' && c.kind === 'new' ? 'Verify the Boot Camp Pass' : 'Verify';
@@ -931,6 +938,41 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     var fees = prog(c).fees || {}, m = c.member === true || (c.member == null && !!c.memberMatch);
     var t = fees[k]; if (!t) return '';
     return money(m ? t.member : t.nonMember) + (m ? ' member' : ' non-member');
+  }
+  /* On a card waiting for review: what they will owe once verified (Perry, Dec 7, 2026). A Champion comp their
+     company has left this year (applied on its own at Verify), or the fee the verified email will ask for. */
+  function feeCallout(c) {
+    var keys = feeKeys(c), f = c.fees || {}, p = personOf(c), year = today().slice(0, 4);
+    var asked = String(c.championAsk || ''), saidNo = /^n/i.test(asked), saidYes = /^y/i.test(asked);
+    var kind = 'warn', title, text;
+    if (feesSettled(c)) {
+      kind = 'good';
+      title = c.comp ? 'Champion Comp' : 'Paid';
+      text = c.comp ? 'Already applied: ' + c.comp.company + '.' : (keys.length > 1 ? 'The fees are already paid.' : 'The ' + feeLabel(keys[0], c).toLowerCase() + ' is already paid.');
+    } else {
+      var m = c.comp ? null : memberFor(p), allow = m ? allotment(m.level) : 0;
+      var left = m && allow ? Math.max(0, allow - compsUsed(m.aptifyId, year)) : 0;
+      if (m && left > 0) {
+        kind = 'good'; title = 'Champion Comp';
+        /* others waiting for review who would draw on the same company's comps */
+        var others = openCycles().filter(function (x) { if (x.id === c.id || x.status !== 'InReview' || x.comp || feesSettled(x)) return false; var mx = memberFor(personOf(x)); return mx && String(mx.aptifyId) === String(m.aptifyId); }).length;
+        text = m.name + ' (' + m.level + ') has ' + left + ' of its ' + allow + ' comp' + (allow === 1 ? '' : 's') + ' left for ' + year + '. One is applied when you verify, so there is no fee to pay.' +
+          (others && others >= left ? ' ' + others + ' other' + (others === 1 ? ' is' : 's are') + ' waiting from this company, and comps go in the order you verify.' : '') +
+          (saidNo ? ' They answered No to using one: remove it after verifying if they would rather pay.' : '');
+      } else {
+        var due = keys.filter(function (k) { return !(f[k] && (f[k].status === 'paid' || f[k].status === 'comped')); });
+        var mem = c.member === true || (c.member == null && !!m), rates = prog(c).fees || {};
+        title = due.length > 1 ? 'Fees Due' : feeLabel(due[0], c) + ' Due';
+        text = due.map(function (k) { var t = rates[k] || {}; return feeLabel(k, c).replace(' Fee', ' fee') + ' ' + money(mem ? t.member : t.nonMember); }).join(' and ') +
+          (mem ? ', member rate' : ', non-member rate') + (due.length > 1 ? 's' : '') + '. The verified email asks them to pay.' +
+          (c.member === true && !m ? ' The member rate is from their answer: ' + (p.company || 'their company') + ' isn\u2019t on the member list.' : '');
+        if (m && !allow) text += ' ' + (norm(m.name) === norm(fullName(p)) ? 'Their ' + m.level + ' membership has' : m.name + ' (' + m.level + ') has') + ' no Champion comps.';
+        else if (m && allow) text += ' ' + m.name + ' has used ' + (allow === 1 ? 'its one ' + year + ' comp.' : 'all ' + allow + ' of its ' + year + ' comps.');
+        else if (saidYes) text += ' They asked to use a Champion comp, but their company isn\u2019t matched to a member company. If it should be, use Apply a Comp once it\u2019s verified.';
+        if (due.some(function (k) { return f[k] && f[k].status === 'claimed'; })) text += ' They say they\u2019ve already paid: check Aptify.';
+      }
+    }
+    return h('div', { class: 'feecall ' + kind }, h('div', { class: 't', text: title }), h('div', { class: 'v', text: text }));
   }
   function waitingCard(c) {
     var p = personOf(c), isReady = ready(c), card = h('div', { class: 'card' + (isReady ? ' ready' : ''), id: 'cy-' + c.id });
@@ -2075,7 +2117,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     V.appendChild(b);
     function list(id, title, sub, items, k) { var bb = block(id, title, null, sub, null, k); bb.appendChild(h('ul', { class: 'hlist' }, items.map(function (x) { return h('li', null, h('b', { text: x[0] }), (x[1].charAt(0) === ':' ? '' : ' ') + x[1]); }))); V.appendChild(bb); }
     list('sec-you', 'What You Do Here', 'Everything else follows on its own.', [
-      ['Verify', 'each application and renewal in In Progress: check the points, the reference (new CMSP) or the Boot Camp pass (new AMSP; click the proof file\u2019s name on the card and it opens in a new tab), then Verify.'],
+      ['Verify', 'each application and renewal in In Progress: check the points, the reference (new CMSP) or the Boot Camp pass (new AMSP; click the proof file\u2019s name on the card and it opens in a new tab), then Verify. The card also says what they will owe: a Champion comp their company has left this year (applied when you verify), or the fee the verified email will ask for.'],
       ['Record Paid', 'once a fee shows as paid in Aptify: applicants pay on the MBA store through the link in their verified email, and the system does not hear from Aptify, so this check is ours. Click the Payment or Comp box in In Progress to list everyone waiting to pay; Record Paid is in each fee’s box on their card, and asks for the date paid and the Aptify order number. Or Apply a Comp if one was due and was not applied.'],
       ['Exam Access Opened and Record Exam Passed', 'for a new CMSP, once TopClass access is open and once they pass.'],
       ['Presented', 'ticks on Summit Awards once new CMSPs are presented on the Tuesday of a Summit.'],
