@@ -487,6 +487,7 @@ html.embed .hbtn.cms{display:none}
 .pres input{width:17px;height:17px;accent-color:var(--navy)}
 @media(max-width:700px){.pgm,.sumhead{grid-template-columns:1fr}.tabsep{display:none}}
 .hgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:4px 0 0}.hcard{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px 16px}.hcard > b{font-size:17px}.hlist{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:var(--ink)}.hlist b{font-weight:600}@media(max-width:700px){.hgrid{grid-template-columns:1fr}}
+.facts .fact.wide{grid-column:1/-1}.flink{color:var(--accent,#14486e);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;overflow-wrap:anywhere}.flink:hover{text-decoration-thickness:2px}.flink:focus-visible{outline:2px solid var(--accent,#14486e);outline-offset:2px;border-radius:2px}
 </style>
 </head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="mismo-logo" viewBox="0 0 708 108"><g transform="translate(0.000000,108.000000) scale(0.100000,-0.100000)" fill="var(--logo-body, #0f314c)"><path d="M5917 1065 c-169 -46 -279 -153 -335 -323 -21 -65 -25 -96 -25 -197
@@ -829,17 +830,38 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     return wrap;
   }
   function refreshPoints(c) { var s = score(c, CFG, easternDate(c.submittedAt || new Date().toISOString())); c.points = { participation: s.participation, education: s.education, counted: s.total, ok: s.ok, short: s.short, outsideWindow: s.window ? s.window.outside : 0 }; }
+  /* Files from the application forms open straight from here (Perry, Dec 7, 2026; BUILD-STANDARDS: files open in a
+     new tab, never a SharePoint folder). The Application Forms flow files each one in SharePoint under
+     Certification Applications/<the submission's folder>/<the file's name>, and the cycle records that folder in the
+     file's store ("SharePoint: Certification Applications/<folder>"). The link is built as the CMS builds its other
+     SharePoint links: each part of the path encoded on its own, and Word, Excel and PowerPoint files opened in the
+     browser. Files from the earlier records (Smartsheet) stay in the program's archive and are named only. */
+  var SP_SITE = 'https://mortgagebankersassociation.sharepoint.com', SP_APPS = '/sites/MISMOeMortgageCertification/Certification Applications/';
+  function formFolder(a) { var m = /^SharePoint: Certification Applications\/(.+)$/.exec(String((a && a.store) || '')); return m ? m[1] : ''; }
+  function isFormFile(a) { return !!formFolder(a) && !!(a && a.name); }
+  function fileLink(c, a) {
+    if (c.tour) return h('a', { href: '#', class: 'flink', text: a.name, onclick: function (e) { e.preventDefault(); toast('This is the tour’s sample. In a real application, the file opens here in a new tab.'); } });
+    var u = SP_SITE + (SP_APPS + formFolder(a) + '/' + a.name).split('/').map(encodeURIComponent).join('/');
+    if (/\.(docx?|xlsx?|pptx?)$/i.test(a.name)) u += '?web=1';
+    return h('a', { href: u, target: '_blank', rel: 'noopener', class: 'flink', title: 'Opens ' + a.name + ' in a new tab', text: a.name });
+  }
+  function fileLinks(c, list) { var out = []; list.forEach(function (a) { if (out.length) out.push(h('span', { class: 'fsep', 'aria-hidden': 'true', text: ' · ' })); out.push(fileLink(c, a)); }); return out; }
+
   function facts(c) {
     var p = personOf(c), f = [];
-    var fact = function (l, v) { if (v) f.push(h('div', { class: 'fact' }, h('label', { text: l }), h('div', null, v))); };
+    var fact = function (l, v, wide) { if (v) f.push(h('div', { class: 'fact' + (wide ? ' wide' : '') }, h('label', { text: l }), h('div', null, v))); };
     fact('Email', p.email || c.contact && c.contact.email);
     fact('Company', p.company);
     fact('Submitted', c.submittedAt ? longDate(easternDate(c.submittedAt)) : '');
     if (c.member != null) fact('MISMO Member (Their Answer)', c.member ? 'Yes' : 'No');
     if (c.memberMatch) fact('Member Company on Record', c.memberMatch.name + ' (' + c.memberMatch.level + ')');
     if (c.reference) fact('Reference', c.reference.received ? (/smartsheet/i.test(c.reference.received.by || '') ? 'Received, as noted in the earlier records' : 'Received from ' + c.reference.received.by) + (c.reference.received.at ? ', ' + longDate(easternDate(c.reference.received.at)) : '') : (c.reference.name ? c.reference.name + (c.reference.position ? ', ' + c.reference.position : '') + ': not yet received' : (plain(c.reference.note) || 'None named')));
-    if (c.bootCamp) fact('Boot Camp Exam', (c.bootCamp.passedOn ? 'Passed ' + longDate(c.bootCamp.passedOn) + '. ' : '') + (c.bootCamp.proof ? c.bootCamp.proof + ' proof file(s): open them in SharePoint before verifying.' : (c.bootCamp.passed ? 'Marked passed in the earlier records.' : 'No proof attached.')));
-    if (c.source && c.source.folder) fact('Files', 'SharePoint: Certification Applications/' + c.source.folder);
+    /* A new AMSP's form takes only the Boot Camp pass email, so its files are the proof; any other form files are listed under Files. */
+    var formFiles = (c.attachments || []).filter(isFormFile), proofFiles = c.bootCamp && c.bootCamp.proof ? formFiles : [];
+    if (c.bootCamp) fact('Boot Camp Exam', [c.bootCamp.passedOn ? 'Passed ' + longDate(c.bootCamp.passedOn) + '. ' : ''].concat(
+      proofFiles.length ? [h('span', { text: 'Proof: ' })].concat(fileLinks(c, proofFiles)) : [c.bootCamp.proof ? c.bootCamp.proof + ' proof file(s), filed in SharePoint with the application.' : (c.bootCamp.passed ? 'Marked passed in the earlier records.' : 'No proof attached.')]), proofFiles.length > 0);
+    var otherFiles = formFiles.filter(function (a) { return proofFiles.indexOf(a) < 0; });
+    if (otherFiles.length) fact('Files', fileLinks(c, otherFiles), true);
     if (c.certDate) fact('Certified', longDate(c.certDate) + (c.expiry ? ', valid through ' + longDate(c.expiry) : ''));
     return h('div', { class: 'facts' }, f);
   }
@@ -1076,7 +1098,12 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       body.appendChild(facts(c));
       if (c.fees) body.appendChild(h('div', { class: 'small', text: 'Fees: ' + Object.keys(c.fees).map(function (k) { var f = c.fees[k]; return feeLabel(k, c) + ' ' + (f.status === 'comped' ? 'comped' : f.status) + (f.on ? ' ' + longDate(f.on) : ''); }).join('; ') + (c.comp ? '. Champion comp: ' + c.comp.company + ' (' + c.comp.year + ').' : '') }));
       body.appendChild(pointsBlock(c, c.id, false));
-      if ((c.attachments || []).length) body.appendChild(h('div', { class: 'small', style: 'margin-top:8px' }, h('b', { text: 'Files: ' }), c.attachments.map(function (a) { return a.name + (a.date ? ' (' + a.date + ')' : ''); }).join('; '), h('div', { text: 'Files from the earlier records stay in the ' + c.program + ' archive; form files are in SharePoint.' })));
+      if ((c.attachments || []).length) {
+        var fromForm = c.attachments.filter(isFormFile), earlier = c.attachments.filter(function (a) { return !isFormFile(a); });
+        body.appendChild(h('div', { class: 'small', style: 'margin-top:8px' }, h('b', { text: 'Files: ' }), fileLinks(c, fromForm),
+          earlier.length ? (fromForm.length ? '; ' : '') + earlier.map(function (a) { return a.name + (a.date ? ' (' + a.date + ')' : ''); }).join('; ') : '',
+          earlier.length ? h('div', { text: 'Files from the earlier records stay in the ' + c.program + ' archive.' }) : null));
+      }
       var row = h('div', { class: 'btnrow' });
       if (c.certificate && c.certificate.path) row.appendChild(h('button', { class: 'btn', type: 'button', text: 'Download Certificate', onclick: function () { download(c); } }));
       if (c.certDate && !c.certificate && ['Active', 'Expired'].indexOf(c.status) >= 0) row.appendChild(h('button', { class: 'btn ghost', type: 'button', text: c.certificateRequested ? 'Certificate Requested' : 'Make the Certificate', disabled: !canWrite || !!c.certificateRequested, onclick: function () {
@@ -1686,7 +1713,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         ['Jordan is at Step 1, Verify. That is MISMO’s move.', [['.stp[data-step="new|verify"]']]]]],
       ['Check the Application', [
         ['Jordan’s card shows their details, when they applied, and the Boot Camp exam result they attached.', [['#cy-c-tour-new']]],
-        ['Open the attachment and confirm they passed the Boot Camp exam with 75% or higher.', [['#cy-c-tour-new .cbody']]]]],
+        ['Click the file’s name beside Proof. It opens in a new tab: confirm they passed the Boot Camp exam with 75% or higher.', [['#cy-c-tour-new .flink']]]]],
       ['Verify', [
         ['When it checks out, click Verify the Boot Camp Pass.', [['#cy-c-tour-new [data-act="verify"]']]],
         ['A short form asks for the date and an optional note.', [['#cy-c-tour-new .ask']], 'click:#cy-c-tour-new [data-act="verify"]'],
@@ -1823,7 +1850,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     if (stage.indexOf('cn-') === 0 || stage.indexOf('cr-') === 0) { tourCmsp(stage, t, now, finish); return; }
     if (stage.indexOf('new-') === 0) {
       var c = C['c-tour-new'] = { person: 'p-tour-jordan', program: 'AMSP', kind: 'new', seq: 1, submittedAt: addDays(t, -2) + 'T14:00:00Z', source: { type: 'form' }, status: 'InReview', contact: jordan, member: true,
-        activities: [], attachments: [{ name: 'Boot Camp Exam Result.pdf', store: 'SharePoint' }], fees: { enrollment: { status: 'due' } }, bootCamp: { passedOn: addDays(t, -5), says: 'Yes', proof: 1 }, championAsk: 'No',
+        activities: [], attachments: [{ name: 'Boot Camp Exam Result.pdf', store: 'SharePoint: Certification Applications/AMSP - Example Mortgage Company - sample' }], fees: { enrollment: { status: 'due' } }, bootCamp: { passedOn: addDays(t, -5), says: 'Yes', proof: 1 }, championAsk: 'No',
         history: [{ at: now, by: 'Jordan Sample', what: 'Submitted on the online AMSP form.' }], tour: true };
       refreshPoints(c);
       if (at >= 2) { c.verified = { on: t, at: now, by: me.name, note: '' }; c.status = 'Verified'; c.bootCamp.passed = true; history(c, 'Verified.'); }
@@ -2048,7 +2075,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     V.appendChild(b);
     function list(id, title, sub, items, k) { var bb = block(id, title, null, sub, null, k); bb.appendChild(h('ul', { class: 'hlist' }, items.map(function (x) { return h('li', null, h('b', { text: x[0] }), (x[1].charAt(0) === ':' ? '' : ' ') + x[1]); }))); V.appendChild(bb); }
     list('sec-you', 'What You Do Here', 'Everything else follows on its own.', [
-      ['Verify', 'each application and renewal in In Progress: check the points, the reference (new CMSP) or the Boot Camp pass (new AMSP), then Verify.'],
+      ['Verify', 'each application and renewal in In Progress: check the points, the reference (new CMSP) or the Boot Camp pass (new AMSP; click the proof file\u2019s name on the card and it opens in a new tab), then Verify.'],
       ['Record Paid', 'once a fee shows as paid in Aptify: applicants pay on the MBA store through the link in their verified email, and the system does not hear from Aptify, so this check is ours. Click the Payment or Comp box in In Progress to list everyone waiting to pay; Record Paid is in each fee’s box on their card, and asks for the date paid and the Aptify order number. Or Apply a Comp if one was due and was not applied.'],
       ['Exam Access Opened and Record Exam Passed', 'for a new CMSP, once TopClass access is open and once they pass.'],
       ['Presented', 'ticks on Summit Awards once new CMSPs are presented on the Tuesday of a Summit.'],
