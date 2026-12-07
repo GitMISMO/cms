@@ -17802,7 +17802,54 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                 }
             });
         }));
-        var ORDER = [ "Sections", "Certifications", "In Progress", "Organizations", "Programs", "Assessors" ];
+        /* CMSP & AMSP people (Jonna, 7 Dec 2026: "are amsp and cmsp people in search?"). Read once, the first time the
+           search box is used: each person by name, company or email, with their programs and where each stands.
+           Choosing one opens CMSP & AMSP on that person. Tour samples are left out. */
+        var IND_STATUS = { InReview: "waiting for review", Verified: "verified", Active: "active", Expired: "expired, renewal in progress", Lapsed: "lapsed", Closed: "renewed", Withdrawn: "withdrawn" };
+        var indAsked = false;
+        function openIndividual(id) {
+            var btn = document.querySelector('.navlink[data-view="individual"]'), f = document.querySelector('iframe[data-embed="individual"]');
+            if (!btn || !f) { location.href = "individual.html?person=" + encodeURIComponent(id); return; }
+            if (!f.getAttribute("src")) f.src = "individual.html?embed=1&person=" + encodeURIComponent(id);
+            else try { f.contentWindow.postMessage({ openPerson: id }, location.origin); } catch (e) {}
+            btn.click();
+        }
+        function loadPeople() {
+            if (indAsked || !db) return;
+            indAsked = true;
+            Promise.all([ db.collection("ind-people").get(), db.collection("ind-cycles").get() ]).then((function(res) {
+                var byPerson = {};
+                (res[1].docs || []).forEach((function(d) {
+                    var c = d.data();
+                    if (!c || !c.person) return;
+                    var b = byPerson[c.person] = byPerson[c.person] || { all: 0, tour: 0, open: [] };
+                    b.all++;
+                    if (c.tour) b.tour++;
+                    else if (c.status !== "Closed") b.open.push(c);
+                }));
+                (res[0].docs || []).forEach((function(d) {
+                    var p = d.data() || {}, id = d.id;
+                    var b = byPerson[id] || { all: 0, tour: 0, open: [] };
+                    if (p.tour || b.all && b.tour === b.all) return;
+                    var name = [ p.first, p.last ].filter(Boolean).join(" ").trim();
+                    if (!name) return;
+                    var progs = b.open.map((function(c) {
+                        return c.program + (c.kind === "renewal" ? " renewal" : "") + " " + (IND_STATUS[c.status] || String(c.status || "").toLowerCase());
+                    }));
+                    index.push({
+                        kind: "CMSP & AMSP People",
+                        rank: 1.8,
+                        title: name,
+                        sub: [ p.company || "", progs.join(", ") || "CMSP & AMSP" ].filter(Boolean).join(" · "),
+                        hay: [ name, p.company || "", p.email || "" ].join(" ").toLowerCase(),
+                        go: function() { openIndividual(id); }
+                    });
+                }));
+                var q = input.value.trim().toLowerCase();
+                if (document.activeElement === input && q.length >= 2) render(q);
+            }))["catch"]((function() { indAsked = false; }));
+        }
+        var ORDER = [ "Sections", "Certifications", "In Progress", "Organizations", "CMSP & AMSP People", "Programs", "Assessors" ];
         var hits = [], sel = -1;
         function score(item, q) {
             var at = item.hay.indexOf(q);
@@ -17901,9 +17948,11 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             h.go();
         }
         input.addEventListener("input", (function() {
+            loadPeople();
             render(input.value.trim().toLowerCase());
         }));
         input.addEventListener("focus", (function() {
+            loadPeople();
             if (input.value.trim().length >= 2) render(input.value.trim().toLowerCase());
         }));
         input.addEventListener("blur", (function() {

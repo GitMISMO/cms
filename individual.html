@@ -2163,6 +2163,14 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     render();
     var wantTour = null; try { wantTour = new URLSearchParams(location.search).get('tour'); } catch (e) {}
     if (wantTour && TOURS[wantTour] && !EMBED) setTimeout(function () { tourEngine.start(wantTour); }, 300);
+    /* Opened from the CMS search (Jonna, 7 Dec 2026): ?person=<id> opens that person's panel; once the page is
+       showing, the CMS asks the same with a message {openPerson: id}. */
+    var wantPerson = null; try { wantPerson = new URLSearchParams(location.search).get('person'); } catch (e) {}
+    if (wantPerson && people()[wantPerson]) setTimeout(function () { openPerson(wantPerson); }, 60);
+    window.addEventListener('message', function (ev) {
+      if (ev.origin !== location.origin || !ev.data || !ev.data.openPerson) return;
+      if (people()[ev.data.openPerson]) openPerson(String(ev.data.openPerson));
+    });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openPid && !TOUR.on) closePanel(); });
     /* CN-117 (Nov 29, 2026): every 2 minutes (3 when nobody has touched the page for 5), nothing while the tab is hidden
        or reads are paused for GitHub's hourly limit, and one catch-up read when the tab is looked at again */
