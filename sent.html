@@ -508,7 +508,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     if (!to.length || bad.length) { err.textContent = !to.length ? 'Add at least one address.' : 'Check: ' + bad.join(', '); return; }
     if (!confirm('Send “' + g.subject + '” again to ' + to.join(', ') + ' (certifications@ copied)?')) return;
     t.disabled = true; t.textContent = 'Asking…';
-    var by = null; try { by = RS.user().name || null; } catch (x) {}
+    var by = null; try { by = (RS.current() || {}).name || null; } catch (x) {}
     askResend('rs-' + Date.now().toString(36), { log: 'notice', key: g.id, to: to, askedBy: by, askedAt: new Date().toISOString() })
       .then(function () { RSOPEN = null; redraw(g); })
       .catch(function (x) { t.disabled = false; t.textContent = 'Send Again'; err.textContent = String((x && x.message) || x); });

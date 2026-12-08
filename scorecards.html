@@ -409,7 +409,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       items: r.items.map(function (i) { return { cat: i.cat, name: i.name, pts: i.pts, person: i.person, detail: i.detail, source: i.source }; }) };
     var a = JSON.stringify(body), b = JSON.stringify(Object.assign({}, was, { savedAt: undefined, savedBy: undefined }));
     if (a === JSON.stringify(JSON.parse(b))) return Promise.resolve();
-    body.savedAt = new Date().toISOString(); try { body.savedBy = window.ResourcesSession.user().name || null; } catch (e) {}
+    body.savedAt = new Date().toISOString(); try { body.savedBy = (window.ResourcesSession.current() || {}).name || null; } catch (e) {}
     return writeDoc("consultant-scores", SAVED, id, body)["catch"](function (e) { if (canWrite) console.warn("scorecard", e.message); });
   }
   /* on opening: bring every listed company's saved scorecard up to date (one save at a time), so each portal has its own */
@@ -423,7 +423,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   function editDoc(name, fn) {
     var id = slug(name), cur = JSON.parse(JSON.stringify(EDITS.docs[id] || { org: name, add: [], remove: [], items: [] }));
     cur.add = cur.add || []; cur.remove = cur.remove || []; cur.items = cur.items || [];
-    fn(cur); cur.at = new Date().toISOString(); try { cur.by = window.ResourcesSession.user().name || null; } catch (e) {}
+    fn(cur); cur.at = new Date().toISOString(); try { cur.by = (window.ResourcesSession.current() || {}).name || null; } catch (e) {}
     return writeDoc("consultant-score-edits", EDITS, id, cur).then(function () { toast("Saved."); draw(); })["catch"](function (e) { toast(e.message, true); });
   }
   function wirePane(name, r) {
@@ -437,7 +437,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       editDoc(name, function (d) { if (d.add.indexOf(n) < 0) d.add.push(n); d.remove = d.remove.filter(function (x) { return CS.personKey(x) !== CS.personKey(n); }); }); };
     $("hgo").onclick = function () { var code = $("hcode").value, what = $("hwhat").value.trim(); if (!what) { toast("Say what they did and where.", true); return; }
       var it = { id: "h" + Date.now().toString(36), code: code, person: $("hwho").value.trim() || null, detail: what, date: $("hdate").value || today() };
-      try { it.by = window.ResourcesSession.user().name || null; } catch (e) {}
+      try { it.by = (window.ResourcesSession.current() || {}).name || null; } catch (e) {}
       editDoc(name, function (d) { d.items.push(it); }); };
     $("dl").onclick = function () { scorecardPdf(name, r); };
   }
