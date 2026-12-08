@@ -225,6 +225,7 @@ table.pts input[type=number]{width:62px;font:12.5px var(--display);padding:3px 5
 .pjb{display:flex;gap:3px}.pjb i{flex:1;height:6px;border-radius:2px;background:var(--rule)}
 .pjb i.past{background:var(--good)}.pjb i.now{background:var(--navy-mid,#14486e)}.pjb i.now.mine{background:#e0a83c}
 .pjl{font-size:12px;font-weight:600}
+.refwords{margin:0 0 10px;padding:10px 12px;border-left:3px solid var(--border);background:var(--surface-2);border-radius:0 6px 6px 0;font-size:13.5px}.refwords b{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin-bottom:3px}
 .prow-card{padding:12px 12px 2px;border-bottom:1px solid var(--rule);background:var(--surface-2)}
 .prow-card .card{margin-bottom:10px}
 @media(max-width:760px){.prow-h{display:none}.prow{grid-template-columns:1fr auto auto;row-gap:6px}.prow .pp,.prow .pjr,.prow .px{grid-column:1 / -1}}
@@ -881,6 +882,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     if (c.member != null) fact('MISMO Member (Their Answer)', c.member ? 'Yes' : 'No');
     if (c.memberMatch) fact('Member Company on Record', c.memberMatch.name + ' (' + c.memberMatch.level + ')');
     if (c.reference) fact('Reference', c.reference.received ? (/smartsheet/i.test(c.reference.received.by || '') ? 'Received, as noted in the earlier records' : 'Received from ' + c.reference.received.by) + (c.reference.received.at ? ', ' + longDate(easternDate(c.reference.received.at)) : '') : (c.reference.name ? c.reference.name + (c.reference.position ? ', ' + c.reference.position : '') + ': not yet received' : (plain(c.reference.note) || 'None named')));
+    if (c.reference && c.reference.received && c.reference.received.words) fact('Reference\u2019s Words', '\u201c' + c.reference.received.words + '\u201d', true);   // optional, from the reference form (Perry, Dec 8, 2026)
     /* A new AMSP's form takes only the Boot Camp pass email, so its files are the proof; any other form files are listed under Files. */
     var formFiles = (c.attachments || []).filter(isFormFile), proofFiles = c.bootCamp && c.bootCamp.proof ? formFiles : [];
     if (c.bootCamp) fact('Boot Camp Exam', [c.bootCamp.passedOn ? 'Passed ' + longDate(c.bootCamp.passedOn) + '. ' : ''].concat(
@@ -1100,11 +1102,12 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     var card = h('div', { class: 'card flagged', id: 'ref-' + r.id }), cand = (r.candidate.first + ' ' + r.candidate.last).trim();
     card.appendChild(h('div', { class: 'chead' }, h('div', { class: 'who2' }, mono(cand), h('div', null, h('h3', { text: 'Reference for ' + cand }), h('div', { class: 'what', text: 'From ' + r.by + (r.title ? ', ' + r.title : '') + (r.company ? ' (' + r.company + ')' : '') + ' · ' + longDate(easternDate(r.submittedAt)) })))));
     var body = h('div', { class: 'cbody' });
+    if (r.words) body.appendChild(h('div', { class: 'refwords' }, h('b', { text: 'In Their Words' }), h('div', { text: '\u201c' + r.words + '\u201d' })));   // optional, from the reference form (Perry, Dec 8, 2026)
     body.appendChild(h('div', { class: 'hint', text: 'No open CMSP application matched it (candidate email ' + (r.candidate.email || 'not given') + '). Join it to the right one:' }));
     var opts = [['', 'Choose the application']].concat(openCycles().filter(function (c) { return c.program === 'CMSP' && c.kind === 'new'; }).map(function (c) { return [c.id, fullName(personOf(c)) + ' (' + (personOf(c).company || '') + ')']; }));
     body.appendChild(h('div', { class: 'btnrow' }, h('button', { class: 'btn', type: 'button', text: 'Join to an Application', disabled: !canWrite, onclick: function () {
       ask(body, { fields: [{ key: 'id', label: 'Application', type: 'select', options: opts, required: true }], button: 'Join',
-        onsave: function (v) { return saveCycle(v.id, function (x) { x.reference = Object.assign({}, x.reference || {}, { received: { at: r.submittedAt, by: r.by, title: r.title, company: r.company, inbox: r.id, folder: r.folder } }); history(x, 'Reference from ' + r.by + ' joined by hand.'); }, 'Reference joined.'); } });
+        onsave: function (v) { return saveCycle(v.id, function (x) { x.reference = Object.assign({}, x.reference || {}, { received: { at: r.submittedAt, by: r.by, title: r.title, company: r.company, inbox: r.id, folder: r.folder, words: r.words || '' } }); history(x, 'Reference from ' + r.by + ' joined by hand.'); }, 'Reference joined.'); } });
     } })));
     card.appendChild(body);
     return card;
