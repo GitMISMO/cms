@@ -1055,7 +1055,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       var e = c.exam || {};
       var ex = h('div', { class: 'fee' }, h('div', { class: 't', text: 'CMSP Exam' }), h('div', { class: 'v', text: e.passedOn ? 'Passed ' + longDate(e.passedOn) : (e.accessFrom ? 'Access opened ' + longDate(e.accessFrom) + ', through ' + longDate(addDays(e.accessFrom, (prog(c).exam || {}).accessDays || 365)) : 'Not taken') }));
       if (!e.accessFrom && !e.passedOn) ex.appendChild(h('button', { class: 'mini', type: 'button', 'data-act': 'access', text: 'Exam Access Opened', disabled: !canWrite, onclick: function () {
-        ask(body, { intro: 'When the exam purchase is processed in Aptify and TopClass access opens. Sends the exam-access email (access lasts a year from this date).', fields: [{ key: 'on', label: 'Access Opened On', type: 'date', value: today(), required: true }], button: 'Send Exam Access',
+        ask(body, { intro: 'Only if their access was opened some other way: buying the exam opens it in TopClass on its own. Sends the exam-access email (access lasts a year from this date).', fields: [{ key: 'on', label: 'Access Opened On', type: 'date', value: today(), required: true }], button: 'Send Exam Access',
           onsave: function (vv) { return saveCycle(c.id, function (x) { x.exam = Object.assign({}, x.exam || {}, { accessFrom: vv.on, accessAt: new Date().toISOString(), accessBy: me.name }); history(x, 'Exam access opened ' + longDate(vv.on) + '.'); }, 'Saved: the exam-access email follows.'); } });
       } }));
       if (!e.passedOn) ex.appendChild(h('button', { class: 'mini', type: 'button', 'data-act': 'pass', text: 'Record Exam Passed', disabled: !canWrite, style: 'margin-left:6px', onclick: function () {
@@ -1569,14 +1569,15 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     }
     var ver = c.verified && c.verified.on ? 'Verified ' + shortDate(c.verified.on) + '. ' : '';
     if (!feesSettled(c)) return { key: 'pay', label: ren ? 'Fee or Comp' : 'Payment or Comp', who: 'Applicant', mine: false, note: ver + 'Waiting on the ' + (ren ? 'renewal fee' : 'enrollment fee' + (cmspNew ? ' and exam fee' : '')) + '.' };
-    if (cmspNew && !(c.exam && c.exam.accessFrom)) return { key: 'access', label: 'Open Exam Access', who: 'MISMO', mine: true, note: ver + 'Fees are in. Send their exam access.' };
-    if (cmspNew && !(c.exam && c.exam.passedOn)) return { key: 'exam', label: 'Take the Exam', who: 'Applicant', mine: false, note: 'Exam access opened ' + shortDate(c.exam.accessFrom) + '.' };
+    /* buying the exam in the MBA store opens it in TopClass on its own, and a comp comes with the code to enroll at $0,
+       so once the fees are in it's theirs (Perry, Dec 8, 2026: there is no Open Exam Access step for MISMO) */
+    if (cmspNew && !(c.exam && c.exam.passedOn)) return { key: 'exam', label: 'Take the Exam', who: 'Applicant', mine: false, note: ver + (c.exam && c.exam.accessFrom ? 'Exam access opened ' + shortDate(c.exam.accessFrom) + '.' : c.comp ? 'A comp covers the fees; they enroll in the exam with the comp code.' : 'Fees are in; buying the exam opened it in TopClass.') };
     return { key: 'certify', label: 'Certify and Send Certificate', who: 'MISMO', mine: true, note: 'Everything is in. Certify to send the certificate.' };
   }
   function laneDefs(pr) {
     var ren = ['Renewals', 'renewal', [['verify', 'Verify', 'MISMO'], ['pay', 'Fee or Comp', 'Applicant'], ['certify', 'Certify and Send Certificate', 'MISMO']]];
     return pr === 'CMSP'
-      ? [['New CMSPs', 'new', [['reference', 'Reference', 'Their reference'], ['verify', 'Verify', 'MISMO'], ['pay', 'Payment or Comp', 'Applicant'], ['access', 'Open Exam Access', 'MISMO'], ['exam', 'Take the Exam', 'Applicant'], ['certify', 'Certify and Send Certificate', 'MISMO']]], ren]
+      ? [['New CMSPs', 'new', [['reference', 'Reference', 'Their reference'], ['verify', 'Verify', 'MISMO'], ['pay', 'Payment or Comp', 'Applicant'], ['exam', 'Take the Exam', 'Applicant'], ['certify', 'Certify and Send Certificate', 'MISMO']]], ren]
       : [['New AMSPs', 'new', [['verify', 'Verify', 'MISMO'], ['pay', 'Payment or Comp', 'Applicant'], ['certify', 'Certify and Send Certificate', 'MISMO']]], ren];
   }
   function tg(text, kind) { return h('span', { class: 'tg' + (kind ? ' ' + kind : ''), text: text }); }
@@ -1926,14 +1927,14 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         ['Riley is now at Step 3, Payment or Comp, and their card moves under Waiting on Them.', [['.stp[data-step="new|pay"]'], ['#cy-c-tour-cnew']], 'do:cn-verified,tab:CMSP|progress'],
         ['Enrollment is $300 for members and $500 for non-members, $100 less for current AMSPs, and the exam is $200 or $400.', [['#cy-c-tour-cnew .fees']]],
         ['The Application Verified email gave them a link to each on the MBA store. They are two purchases, so two orders in Aptify.', [['#cy-c-tour-cnew .fees']]],
-        ['The system does not hear from Aptify, so checking it is our step. Click the Payment or Comp box to list everyone waiting to pay, then look each one up in Aptify.', [['.stp[data-step="new|pay"]']]],
-        ['When an order shows as paid in full, click Record Paid in that fee’s box: Enrollment Fee or Exam Fee.', [['#cy-c-tour-cnew [data-act="paid"]', 0], ['#cy-c-tour-cnew [data-act="paid"]', 1]]],
+        ['Payments reach the system from Aptify through MISMO Money, about a day later, and are recorded on their own. One it can’t match for sure shows on the card with Record It.', [['.stp[data-step="new|pay"]']]],
+        ['If they paid some other way, click Record Paid in that fee’s box: Enrollment Fee or Exam Fee.', [['#cy-c-tour-cnew [data-act="paid"]', 0], ['#cy-c-tour-cnew [data-act="paid"]', 1]]],
         ['The form asks for the date paid and the Aptify order number. Clicking Record Paid there is the payment check. Do it for each fee.', [['#cy-c-tour-cnew .ask']], 'click:#cy-c-tour-cnew [data-act="paid"]']]],
       ['Exam Access', [
-        ['With the fees in, Step 4 is MISMO’s move: open their exam access in TopClass.', [['.stp[data-step="new|access"]']], 'do:cn-paid,tab:CMSP|progress'],
-        ['Then click Exam Access Opened and give the date. That sends the exam-access email with the TopClass Quick Guide attached. Access lasts a year.', [['#cy-c-tour-cnew [data-act="access"]']]]]],
+        ['With the fees in, Step 4 is theirs: buying the exam in the MBA store opens it in TopClass on its own. With a comp, the Application Verified email gives them the code to enroll at no cost.', [['.stp[data-step="new|exam"]']], 'do:cn-paid,tab:CMSP|progress'],
+        ['If their access was ever opened some other way, Exam Access Opened records the date and sends the exam-access email with the TopClass Quick Guide.', [['#cy-c-tour-cnew [data-act="access"]']]]]],
       ['The Exam', [
-        ['Step 5 is theirs. The exam is 150 minutes and open book, and 75% or higher passes.', [['.stp[data-step="new|exam"]']], 'do:cn-access,tab:CMSP|progress'],
+        ['The exam is 150 minutes and open book, and 75% or higher passes.', [['.stp[data-step="new|exam"]']], 'do:cn-access,tab:CMSP|progress'],
         ['When the pass shows in TopClass, click Record Exam Passed and enter the date.', [['#cy-c-tour-cnew [data-act="pass"]']]]]],
       ['Certified', [
         ['Recording the pass certifies them, dated the day they passed. The certificate and congratulations email go out within a few minutes.', [['#cy-c-tour-cnew']], 'do:cn-certified,tab:CMSP|progress'],
@@ -2218,7 +2219,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       ['Verify', 'each application and renewal in In Progress: check the points, the reference (new CMSP) or the Boot Camp pass (new AMSP; click the proof file\u2019s name on the card and it opens in a new tab), then Verify. The card also says what they will owe: a Champion comp their company has left this year (applied when you verify), or the fee the verified email will ask for.'],
       ['Check the Flags', 'on any card the job couldn\u2019t verify on its own. Each activity is marked From Records, More Than Records or Added by Hand, and the card lists what needs a closer look: anything not in MISMO\u2019s records, more than the records show, more than 6 Summits or 24 webinars or 2 years of one workgroup or leadership role in 24 months, a leadership role not on MISMO\u2019s leaders list, the same activity twice, a date after it was sent, hand-added items that get it over the line, or no records at all for the email.'],
       ['Record Paid', 'once a fee shows as paid in Aptify: applicants pay on the MBA store through the link in their verified email. Once MISMO Money sends CMSP and AMSP payments, a clear match is recorded on its own (a day behind) and anything unclear shows on the card as a Payment in MISMO Money to Confirm, with Record It; until then this check is ours. Click the Payment or Comp box in In Progress to list everyone waiting to pay; Record Paid is in each fee’s box on their card, and asks for the date paid and the Aptify order number. Or Apply a Comp if one was due and was not applied.'],
-      ['Exam Access Opened and Record Exam Passed', 'for a new CMSP, once TopClass access is open and once they pass.'],
+      ['Record Exam Passed', 'for a new CMSP, once the pass shows in TopClass. Buying the exam opens it on its own (with a comp, the code in the Application Verified email makes it $0), so Exam Access Opened is only for access opened some other way.'],
       ['Presented', 'ticks on Summit Awards once new CMSPs are presented on the Tuesday of a Summit.'],
       ['Edit Details', 'on a person’s panel to fix a name or email; their certificate is made again with the change.'],
       ['Withdraw', 'an application that will not go ahead, with a reason; no email is sent.']], '#e0a83c');
