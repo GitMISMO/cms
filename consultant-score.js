@@ -72,10 +72,15 @@
     var names = {};
     [org.name, org.legalName, org.aptifyName].concat(org.spellings || []).forEach(function (n) { var k = normCo(n); if (k) { names[k] = 1; names[k.replace(/ /g, "")] = 1; } });
     var id = org.aptify ? String(org.aptify).replace(/^c/, "") : null;
+    /* a company's own longer names count too ("Deloitte & Touche LLP", "Deloitte Consulting" for Deloitte; Jonna,
+       8 Dec 2026), when the name is long enough not to catch others by chance */
+    var bases = Object.keys(names).filter(function (k) { return k.indexOf(" ") > 0 ? k.length >= 6 : k.length >= 5; });
     return function (company, companyId) {
       if (id && companyId != null && String(companyId).replace(/^c/, "") === id) return true;
       var k = normCo(company);
-      return !!k && (names[k] || names[k.replace(/ /g, "")]) ? true : false;
+      if (!k) return false;
+      if (names[k] || names[k.replace(/ /g, "")]) return true;
+      return bases.some(function (b) { return k.indexOf(b + " ") === 0; });
     };
   }
 

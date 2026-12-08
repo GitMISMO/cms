@@ -34,6 +34,7 @@ button,input,select{font-family:inherit}
 @media(max-width:560px){:root{--hq-h:55px}.hqtop{padding:0 16px;gap:11px}.hqtop .mastrule{height:33px}.logoplate{padding:7px 10px}.logoplate .wordmark{height:19px}.hqtop .hqname{font-size:13px}}
 main{max-width:1280px;margin:0 auto;padding:22px 22px 60px}
 @media(max-width:700px){main{padding:16px 16px 40px}}
+.ptsdoc{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--rule,#e5eef5);font-size:13px}.ptsdoc span{font-weight:600;margin-right:auto}.ptsdoc a{font-size:12px;font-weight:600;text-decoration:none;border:1px solid var(--border,#d5e2ed);border-radius:5px;padding:3px 9px;color:inherit}.ptsdoc a:hover{border-color:var(--sky,#74bfeb)}
 .hero{position:relative;overflow:hidden;border-radius:12px;background:linear-gradient(135deg,var(--navy-deep),var(--navy) 55%,var(--navy-mid));color:#fff;padding:22px 24px;box-shadow:0 10px 30px rgba(6,32,47,.18)}
 .hero:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(116,191,235,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(116,191,235,.08) 1px,transparent 1px);background-size:28px 28px;pointer-events:none}
 .hero>*{position:relative}
@@ -187,6 +188,9 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       <h3>Score Any Company</h3>
       <div class="try"><input class="find" id="any" list="anylist" placeholder="Type a company name" aria-label="Type a company name"><button class="btn" type="button" id="anygo">Score</button></div>
       <datalist id="anylist"></datalist>
+      <h3 style="margin-top:14px">Point Structure</h3>
+      <div class="ptsdoc"><span>Initial</span><a href="point-structure-initial.pdf" target="_blank" rel="noopener">View</a><a href="point-structure-initial.pdf" download="Certified Consultant Point Structure - Initial.pdf">Download</a></div>
+      <div class="ptsdoc"><span>Renewal</span><a href="point-structure-renewal.pdf" target="_blank" rel="noopener">View</a><a href="point-structure-renewal.pdf" download="Certified Consultant Point Structure - Renewal.pdf">Download</a></div>
       <h3 style="margin-top:14px">Certified Consultants</h3>
       <div id="listCert"></div>
       <h3 style="margin-top:14px">Applying Now</h3>
