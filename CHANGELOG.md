@@ -5,6 +5,8 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 8:** Company records open on Where Each Certification Stands: one card per certification, with any open renewal on the same card, saying in plain words where it stands, the anniversary (how long until or since), the next move and who it waits on, the last email and who it went to, and the money. A renewal's record and a certification's full record show the same four answers at the top. Past anniversaries read "35 days ago" (not "in -35 days"), and Also on Every Email no longer repeats a primary contact listed with commas.
+- **Dec 8:** AI Governance version 2 (the example portal): the company adds its own use cases, a Documents step after Control Areas takes several files at once (drag and drop) and tags each with its control areas and use cases, and ?start=blank opens a blank test run.
 - **Dec 8:** Sent Emails: a renewal notice can be sent again with Resend… under it: the addresses come in from the first send and can be changed (commas between them), certifications@ is copied as usual, and the row shows when the resend was asked, when it went and to whom, or why it failed.
 - **Dec 8:** A reference's optional few words about the candidate show on their card (Reference’s Words), on a reference still waiting for its application, in the review summary and in the reference-received email.
 - **Dec 8:** CMSP references waiting for their application try to join it on every run, by the link, the candidate's email, or their first and last name, so a reference that came in first is joined however the application arrives, including one entered by hand.

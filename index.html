@@ -3146,6 +3146,22 @@ body.as-firm #mast-firm, body.as-firm #money-sync{display:none !important;}
   .co-form .pc-open > .fgroup .inv-grid{grid-template-columns:1fr;}
   .co-form .pc-open > .na-acts, .co-form .pc-open > .qwatch, .co-form .pc-open > .pc-lab, .co-form .pc-open > p, .co-form .pc-open > .inv-grid, .co-form .pc-open > button{grid-column:1 / -1;}
   .co-form > .pc-sec.flat{display:none;}
+  .st-list{display:flex; flex-direction:column; gap:10px;}
+  .st-card{display:flex; flex-direction:column; gap:10px; width:100%; text-align:left; font:inherit; color:var(--ink); cursor:pointer; padding:14px 16px; border:1px solid var(--border); border-left:4px solid var(--sky); border-radius:8px; background:var(--surface); transition:transform .14s, box-shadow .14s;}
+  .st-card:hover{transform:translateY(-2px); box-shadow:0 10px 20px rgba(6,32,47,.1);}
+  .st-card.mine{border-left-color:#e0a83c;} .st-card.bad{border-left-color:var(--bad, #b3372c);} .st-card.warn{border-left-color:#e0a83c;} .st-card.off{border-left-color:var(--border-strong); opacity:.8;}
+  .st-h{display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;} .st-h b{font-size:14.5px;} .st-h i{font-style:normal; font-size:12.5px; color:var(--ink-3);}
+  .st-w{flex-basis:100%; font-size:13.5px; font-weight:600; color:var(--ink-2);}
+  .st-w1{font-size:14px; font-weight:700; margin:0 0 8px;}
+  .st-g{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;}
+  .st-c{display:flex; flex-direction:column; gap:2px; min-width:0; padding:8px 10px; border-radius:6px; background:var(--surface-2); border:1px solid var(--rule);}
+  .st-c .st-k{font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-3);}
+  .st-c b{font-size:13px;} .st-c small{font-size:11.5px; color:var(--ink-3); overflow-wrap:break-word; line-height:1.4;}
+  .st-c.mine{background:rgba(224,168,60,.12); border-color:rgba(224,168,60,.45);} .st-c.warn small, .st-c.warn b{color:#a2701a;} .st-c.bad small{color:var(--bad, #b3372c); font-weight:600;}
+  :root[data-theme="dark"] .st-c.warn small, :root[data-theme="dark"] .st-c.warn b{color:#e0a83c;}
+  .st-card .cjb{max-width:none;}
+  .st-rec{margin:0 0 16px;}
+  @media(max-width:1100px){ .st-g{grid-template-columns:repeat(2,minmax(0,1fr));} }
   @media(max-width:760px){ .co-tiles{grid-template-columns:repeat(2,minmax(0,1fr));} .co-ppl{grid-template-columns:1fr;} .co-form .pc-open{grid-template-columns:1fr;} .co-o{grid-template-columns:1fr;} }
 </style>
 <script src="/assets/session.js"></script>
@@ -7829,7 +7845,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             var pName = o2.contactName || "", pMail = o2.contactEmail || "";
             if (pName && !pMail) { var bm = book.filter((function(b) { return String(b.name || "").toLowerCase().trim() === pName.toLowerCase().trim(); }))[0]; if (bm) pMail = bm.email; }
             if (!pName && !pMail && book[0]) { pName = book[0].name || ""; pMail = book[0].email || ""; }
-            var others = book.filter((function(b) { return String(b.email || "").toLowerCase() !== String(pMail).toLowerCase() && String(b.name || "").toLowerCase() !== pName.toLowerCase(); }));
+            var pMails = String(pMail || "").toLowerCase().split(/[;,]/).map((function(x) { return x.trim(); })).filter(Boolean), pNames = String(pName || "").toLowerCase().split(/\s*,\s*/).filter(Boolean);
+            var others = book.filter((function(b) { var e = String(b.email || "").toLowerCase().trim(), n = String(b.name || "").toLowerCase().trim(); return (!e || pMails.indexOf(e) < 0) && (!n || pNames.indexOf(n) < 0); }));
             var who = '<div class="co-ppl">'
                 + person("Primary Contact", pName, pMail, o2.contactPhone || (pName && !pMail ? "No email on record for them" : ""), "Nobody on file")
                 + person("Invoice Contact", o2.invoiceName, o2.invoiceEmail, "", "Goes to the primary contact")
@@ -7845,15 +7862,19 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                 return '<div class="co-a"><span>' + esc(fmt(String(x.at).slice(0, 10)).replace(/, \d{4}$/, "")) + "</span><b>" + esc(x.program || "") + "</b><i>" + esc(String(what).replace(/\s*\((via|recorded by) Claude\)/gi, "")) + "</i></div>";
             })).join("") + "</div>" : '<div class="empty">Nothing recorded yet.</div>';
             var certTab = theirs.length ? '<div class="co-certs">' + theirs.map(certCard).join("") + "</div>" : '<div class="empty">None on record.</div>';
+            /* each certification with its open renewal (if any) on one card; open work with no certification yet (a first application) after */
+            var paired = theirs.map((function(c) { return [ c, openCycleFor(certKey(c)) ]; }));
+            var usedRows = paired.map((function(p) { return p[1] ? p[1].row : null; }));
+            var loose = open.filter((function(f) { return usedRows.indexOf(f.row) < 0; }));
+            var standHTML = paired.length || loose.length ? '<div class="st-list">' + paired.map((function(p) { return standCard(p[0], p[1] && !fuClosed(p[1]) ? p[1] : null); })).join("") + loose.map((function(f) { return standCard(certFor(f), f); })).join("") + "</div>" : '<div class="empty">None on record.</div>';
             var overview = '<div class="co-tiles">'
-                + ctile("Certifications", liveCount + '<span class="co-of"> live</span>', theirs.length === liveCount ? "all current" : (theirs.length - liveCount) + " not current", "")
-                + ctile("Next Renewal", soonest ? esc(fmt(soonest.anniversary).replace(/, \d{4}$/, "")) : "None", soonest ? esc(soonest.program) + (nDays != null ? " · in " + nDays + " days" : "") : "nothing renewing", worst)
+                + ctile("Certifications", liveCount + '<span class="co-of"> live</span>', (function() { var pd = theirs.filter((function(c) { return c.live && (c.condition === "PastDue" || c.graceExhausted); })).length; return (theirs.length === liveCount ? "all current" : (theirs.length - liveCount) + " not current") + (pd ? " · " + pd + " past the anniversary" : ""); })(), "")
+                + ctile(nDays != null && nDays < 0 ? "Anniversary Passed" : "Next Renewal", soonest ? esc(fmt(soonest.anniversary).replace(/, \d{4}$/, "")) : "None", soonest ? esc(soonest.program) + (nDays != null ? " · " + relDays(nDays) : "") : "nothing renewing", worst)
                 + ctile("Open Work", String(open.length), open.length ? open.filter(cjMismo).length + " your move" : "nothing open", open.some(cjMismo) ? "warn" : "")
                 + ctile("Details", empties ? String(empties) + '<span class="co-of"> empty</span>' : "Complete", empties ? "fill them in" : "every field filled", empties ? "warn" : "good", 'data-dtab="details"')
                 + "</div>"
                 + '<div class="co-sec"><h4>Who MISMO Writes To</h4>' + who + "</div>"
-                + '<div class="co-sec"><h4>Certifications <span class="pk-n">' + theirs.length + "</span></h4>" + certTab + "</div>"
-                + '<div class="co-sec"><h4>Open Work <span class="pk-n">' + open.length + "</span></h4>" + openHTML + "</div>"
+                + '<div class="co-sec"><h4>Where Each Certification Stands <span class="pk-n">' + (theirs.length + loose.length) + "</span></h4>" + standHTML + "</div>"
                 + (mineAct.length ? '<div class="co-sec"><h4>Recent Activity</h4>' + actHTML + "</div>" : "");
             var notes = ((org.spellings || []).length > 1 ? '<div class="dsect pk-earlier"><h4>Also Written As</h4><div class="pfoot-b">' + (org.spellings || []).map(esc).join(' <span style="color:var(--ink-3)">·</span> ') + "</div></div>" : "") + mactsCommentsHTML(org);
             dHero(org.name, [ { t: org.status === "active" ? "Active Provider" : org.status === "prospect" ? "Prospect" : "Inactive", tone: org.status === "active" ? "" : "warn" }, o2.aptify ? { t: "Aptify " + o2.aptify } : { t: "No Aptify ID", tone: "warn" } ].concat(Object.keys(theirs.filter((function(c) { return c.live; })).reduce((function(m, c) { m[c.program] = 1; return m; }), {})).map((function(pg) { return { t: pg }; }))));
@@ -8078,7 +8099,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         $("d-sub").textContent = f.program + (f.product ? " · " + f.product : "") + " · " + kindLabel(f);
         var parts = cardParts(f), inv0 = invoiceOf(f), co0 = orgOf(f.org), empt0 = ORG_FIELDS.filter(function(x) { return !x.optional && !co0[x.k]; }).length;
         dHero(f.org, [ { t: f.program }, f.product && f.product !== f.program ? { t: f.product } : null, { t: kindLabel(f) }, c && c.anniversary ? { t: "Renews " + fmt(c.anniversary) + feeChip(c), tone: renewalTone(c) } : null ]);
-        $("d-body").innerHTML = (panel.back && panel.back.kind === "invoices" ? "" : panel.back || panel.phase ? '<button class="dback" type="button" id="d-back">← Back to ' + esc(panel.back ? panel.back.name : panel.phase) + "</button>" : "") + cjStepper(f) + dNext(f) + dTabs("rec:" + f.row, [ [ "overview", "Overview", "", qnBlock(f) + agBlock(f) + parts.overview ], [ "money", "Money", tdFeeComped(f) ? "comped" : inv0 && inv0.paid === false ? "unpaid" : "", parts.money, tdFeeComped(f) ? "good" : "warn" ], [ "cert", "The Certification", "", parts.cert ], [ "company", "The Company", empt0 ? empt0 + " empty" : "", parts.company, "warn" ] ]);
+        $("d-body").innerHTML = (panel.back && panel.back.kind === "invoices" ? "" : panel.back || panel.phase ? '<button class="dback" type="button" id="d-back">← Back to ' + esc(panel.back ? panel.back.name : panel.phase) + "</button>" : "") + cjStepper(f) + dNext(f) + '<div class="st-rec">' + standCells(c, f) + "</div>" + dTabs("rec:" + f.row, [ [ "overview", "Overview", "", qnBlock(f) + agBlock(f) + parts.overview ], [ "money", "Money", tdFeeComped(f) ? "comped" : inv0 && inv0.paid === false ? "unpaid" : "", parts.money, tdFeeComped(f) ? "good" : "warn" ], [ "cert", "The Certification", "", parts.cert ], [ "company", "The Company", empt0 ? empt0 + " empty" : "", parts.company, "warn" ] ]);
         wireHistory($("d-body"));
         if ($("d-back")) $("d-back").addEventListener("click", (function() {
             if (panel.back && panel.back.kind === "queue") openPanelQueue(panel.back.group); else if (panel.back && panel.back.kind === "stat") openPanelStat(panel.back.stat); else if (panel.back && panel.back.kind === "firm") openPanelFirm(panel.back.name); else openPanelList(panel.phase);
@@ -9275,6 +9296,50 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         var days = c.days;
         var when = !c.live ? "Not current" : c.anniversary ? "<b>" + esc(fmt(c.anniversary)) + "</b>" + esc(feeChip(c)) : "No renewal date";
         return '<button class="ccard ' + tone + '" type="button" data-key="' + esc(certKey(c)) + '">' + '<span class="cc-top">' + '<span class="cc-prog">' + esc(c.program) + "</span>" + (c.product && c.product !== c.program ? '<span class="cc-prod">' + esc(c.product) + "</span>" : "") + '<span class="cc-when">' + (c.live ? "Renews " : "") + when + "</span>" + "</span>" + '<span class="cc-note">' + esc(c.headline ? c.headline : !c.live ? titleOfState(c.status) || c.status : days != null ? days >= 0 ? days + " days to go" : -days + " days past due" : "Active") + (c.markLicense === "outstanding" ? " · Mark License outstanding" : "") + "</span>" + "</button>";
+    }
+    /* Where a certification stands, in plain words (Jonna, 8 Dec 2026: "the company card and the renewal records are
+       confusing - can you make it clearer what is going on with each company in their record"). One card per
+       certification on the company record, and the same four answers at the top of a renewal's record: where it stands,
+       who has the next move, the last email and who it went to, and the money. */
+    function relDays(n) { return n == null ? "" : n === 0 ? "today" : n > 0 ? "in " + n + (n === 1 ? " day" : " days") : -n + (n === -1 ? " day ago" : " days ago"); }
+    function lastEmailFor(c, f) {
+        var out = [], k = c ? certKey(c) : null;
+        if (k) (noticeLog || []).forEach((function(x) { if (x && x.key === k && x.sentAt) out.push({ at: String(x.sentAt), what: x.subject || "Renewal notice", to: coAddrs(x.heldBack ? x.wouldHaveGoneTo : x.sentTo), held: !!x.heldBack }); }));
+        if (f && tdCoSent && tdCoSent[String(f.row)]) tdCoSent[String(f.row)].forEach((function(x) { out.push({ at: String(x.at || ""), what: x.state ? titleOfState(x.state) + " email" : String(x.t || "Email").replace(/-/g, " "), to: x.to || [] }); }));
+        out.sort((function(a, b) { return a.at < b.at ? 1 : -1; }));
+        return out;
+    }
+    function standFacts(c, f) {
+        var st = f ? currentState(f) : null, mine = f ? cjMismo(f) : false, d = f ? fuDaysInState(f) : null;
+        var where, tone = "";
+        if (f) { where = kindLabel(f) + " in progress: " + (function() { try { return stateLabelOf(f, st); } catch (e) { return titleOfState(st); } })() + (d != null ? " for " + d + (d === 1 ? " day" : " days") : ""); tone = mine ? "mine" : ""; }
+        else if (c && c.live) { where = c.condition === "PastDue" || c.graceExhausted ? "Certified, but past its anniversary and no renewal is open" : "Certified"; tone = renewalTone(c); }
+        else where = c ? "Not current" + (c.status ? " (" + (titleOfState(c.status) || c.status) + ")" : "") : "—";
+        var nd = c && c.anniversary ? daysBetween(TODAY, parseDay(c.anniversary)) : null;
+        var ann = c && c.anniversary ? fmt(c.anniversary) + " (" + relDays(nd) + ")" : f && f.kind === "initial" ? "Set when it is first certified" : "Not recorded";
+        var annSub = c && c.live && c.graceEnds && (c.condition === "PastDue" || c.graceExhausted) ? (c.graceExhausted ? "Grace ended " : "Grace runs to ") + fmt(c.graceEnds) : "";
+        var nextWho = f ? (mine ? "MISMO (your move)" : (function() { var w = ""; try { w = waitOf(f, st) || ""; } catch (e) {} return w ? "Waiting on " + (/^(company|assessor)$/i.test(w) ? "the " + w.toLowerCase() : /^VP$/.test(w) ? "Jonathan" : w) : pendingLabel(f); })()) : "", nextWhat = f ? nextLabelOf(f, st) : c && c.live ? (nd != null && nd > 90 ? "Nothing until the renewal opens, about 90 days before the anniversary" : "Open the renewal") : "Nothing";
+        var em = lastEmailFor(c, f), last = em[0] || null;
+        var fee = c && c.live ? renewalFee(c) : null, ml = "";
+        if (f) { try { ml = moneyLine(f) || ""; } catch (e) { ml = ""; } }
+        return { where: where, tone: tone, ann: ann, annSub: annSub, nextWho: nextWho, nextWhat: nextWhat, mine: mine, last: last, emails: em.length, fee: fee, money: ml };
+    }
+    function standCells(c, f) {
+        var x = standFacts(c, f);
+        function cell(k, b, sm, tone) { return '<div class="st-c' + (tone ? " " + tone : "") + '"><span class="st-k">' + esc(k) + "</span><b>" + b + "</b>" + (sm ? "<small>" + sm + "</small>" : "") + "</div>"; }
+        var em = x.last ? cell("Last Email", esc(fmt(x.last.at.slice(0, 10))) + (x.last.held ? " (held for review)" : ""), esc(x.last.what) + (x.last.to.length ? "<br>To " + esc(x.last.to.join(", ")).replace(/@/g, "@<wbr>") : "") + (x.emails > 1 ? "<br>" + x.emails + " emails in all" : ""))
+            : cell("Last Email", "None yet", f ? "Nothing logged for this step" : "Nothing logged");
+        var mon = x.money ? cell("Money", esc(x.money), x.fee && x.fee.amount != null && !/^Paid|^Invoiced|fee/i.test(x.money) ? "Renewal fee " + esc(x.fee.text) : "", /not paid|Not invoiced/.test(x.money) ? "warn" : "")
+            : cell("Money", x.fee ? esc(x.fee.text) : "—", x.fee ? "Renewal fee · " + esc(x.fee.basis) : "");
+        return '<div class="st-g">' + cell("Anniversary", esc(x.ann), esc(x.annSub), x.annSub ? "bad" : "")
+            + cell("Next Move", esc(x.nextWhat), f ? esc(x.nextWho) : "", x.mine ? "mine" : "") + em + mon + "</div>";
+    }
+    function standCard(c, f) {
+        var x = standFacts(c, f), prog = (c || f).program, prod = (c || f).product;
+        var attr = f ? 'data-pkrow="' + f.row + '"' : 'data-key="' + esc(certKey(c)) + '"';
+        return '<button type="button" class="st-card' + (x.tone ? " " + x.tone : "") + (c && !c.live && !f ? " off" : "") + '" ' + attr + ">"
+            + '<span class="st-h"><b>' + esc(prog) + "</b>" + (prod && prod !== prog ? "<i>" + esc(prod) + "</i>" : "") + '<span class="st-w">' + esc(x.where) + "</span></span>"
+            + standCells(c, f) + (f ? cjBar(f) : "") + "</button>";
     }
     function companyBlock(name, onCompanyRecord) {
         if (!name) return "";
@@ -13206,7 +13271,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         return '<span class="st ' + s.toLowerCase() + '">' + esc(titleOfState(s)) + "</span>";
     }
     function certBody(c) {
-        var h = "";
+        var h = "", ocy = c.live ? openCycleFor(certKey(c)) : null;
+        h += '<div class="st-rec"><div class="st-w1">' + esc(standFacts(c, ocy).where) + "</div>" + standCells(c, ocy) + "</div>";
         var mine = chasesFor(c);
         if (mine.length) {
             h += '<div class="dsect"><h4>Being Followed Up</h4>' + mine.map((function(f) {
