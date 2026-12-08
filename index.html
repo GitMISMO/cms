@@ -14771,15 +14771,17 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     /* MISMO's portal Overview: every engagement by certification type (Jonna, 8 Dec 2026). AI Governance is listed
        whoever assesses it, because MISMO opens the AI Governance portal: Pending Portal Access holds the paid ones
        waiting for Jonathan, apart from those still waiting on documents or payment. A paid application counts as
-       pending portal access straight away, even before its stage has moved on. */
+       pending portal access straight away, even before its stage has moved on; one with no payment on record waits
+       with the documents and payments. */
     var PV_OFF = [ "Certified", "NotCertified", "Canceled", "ApplicationExpired", "ApprovedPendingLicense", "LicenseSent" ];
     var PV_PREPAY = [ "Draft", "DocumentsRequested", "AgreementSent", "AwaitingPayment" ];
     var PV_CERT_ORDER = [ "AI Governance", "FRAME", "Consultant", "Product", "RON", "eClosing", "eVault" ];
+    /* paid (or comped) and not yet in the portal; one at the portal-access step with no payment on record is still
+       waiting on payment */
     function aigPortalPending(f) {
         var st = currentState(f);
-        if (st === "AwaitingReviewSelection") return true;
-        if (st === "AwaitingPayment") { try { return !!fuPayment(f).paid; } catch (e) { return false; } }
-        return false;
+        if (st !== "AwaitingReviewSelection" && st !== "AwaitingPayment") return false;
+        try { return !!fuPayment(f).paid; } catch (e) { return false; }
     }
     function pvByCert(shown) {
         var list = shown.slice(), seen = {};
@@ -14804,7 +14806,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             out += '<div class="pv-cert"><h3 class="pv-cert-h">' + esc(p) + " <span>" + rows.length + "</span></h3>";
             if (p === "AI Governance") {
                 var pend = rows.filter(aigPortalPending);
-                var pre = rows.filter((function(f) { return !aigPortalPending(f) && PV_PREPAY.indexOf(currentState(f)) >= 0; }));
+                var pre = rows.filter((function(f) { return !aigPortalPending(f) && (PV_PREPAY.indexOf(currentState(f)) >= 0 || currentState(f) === "AwaitingReviewSelection"); }));
                 var rest = rows.filter((function(f) { return pend.indexOf(f) < 0 && pre.indexOf(f) < 0; }));
                 out += grp("you", "Pending Portal Access", "Paid and ready. Waiting for Jonathan to open their AI Governance portal.", pend)
                     + grp("coming", "Waiting on Documents or Payment", "Still applying: the agreement, the application or the payment is outstanding.", pre)

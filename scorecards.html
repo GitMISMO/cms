@@ -35,6 +35,21 @@ button,input,select{font-family:inherit}
 main{max-width:1280px;margin:0 auto;padding:22px 22px 60px}
 @media(max-width:700px){main{padding:16px 16px 40px}}
 .ptsdoc{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--rule,#e5eef5);font-size:13px}.ptsdoc span{font-weight:600;margin-right:auto}.ptsdoc a{font-size:12px;font-weight:600;text-decoration:none;border:1px solid var(--border,#d5e2ed);border-radius:5px;padding:3px 9px;color:inherit}.ptsdoc a:hover{border-color:var(--sky,#74bfeb)}
+/* the company picker sits above the scorecard, which gets the full width (Jonna, 8 Dec 2026) */
+.pickcard{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-top:14px}
+.pk-top{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-end;padding-bottom:14px;border-bottom:1px solid var(--rule)}
+.pk-find{flex:1 1 320px;max-width:520px}
+.pk-find label,.pk-lab,.pk-group h3{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);font-weight:700;margin:0 0 7px}
+.pk-find .try{margin:0}
+.pk-docs{flex:0 1 auto;min-width:260px}
+.pk-docs .ptsdoc{padding:4px 0;border:0}
+.pk-group{margin-top:14px}
+.cos{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:8px}
+.cos .co{border:1px solid var(--border);background:var(--surface-2);padding:9px 11px;border-radius:8px}
+.cos .co:hover{border-color:var(--border-strong);background:var(--surface)}
+.cos .co[aria-current="true"]{background:var(--accent-soft);border-color:var(--navy-mid);box-shadow:inset 3px 0 0 var(--sky)}
+.cos .co .pts{font-size:16px;min-width:34px;text-align:right}
+#pane{margin-top:16px}
 .hero{position:relative;overflow:hidden;border-radius:12px;background:linear-gradient(135deg,var(--navy-deep),var(--navy) 55%,var(--navy-mid));color:#fff;padding:22px 24px;box-shadow:0 10px 30px rgba(6,32,47,.18)}
 .hero:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(116,191,235,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(116,191,235,.08) 1px,transparent 1px);background-size:28px 28px;pointer-events:none}
 .hero>*{position:relative}
@@ -183,22 +198,21 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     <h1 id="h1">Points Scorecards</h1>
     <p id="lede">Every point a company has earned, from Member 360, Elections HQ, Meeting Trackers, Aptify and the CMS. Pick a company, or score any company, even one that has not applied.</p>
   </section>
-  <div class="wrap">
-    <aside class="side" aria-label="Companies">
-      <h3>Score Any Company</h3>
-      <div class="try"><input class="find" id="any" list="anylist" placeholder="Type a company name" aria-label="Type a company name"><button class="btn" type="button" id="anygo">Score</button></div>
-      <datalist id="anylist"></datalist>
-      <h3 style="margin-top:14px">Point Structure</h3>
-      <div class="ptsdoc"><span>Initial</span><a href="point-structure-initial.pdf" target="_blank" rel="noopener">View</a><a href="point-structure-initial.pdf" download="Certified Consultant Point Structure - Initial.pdf">Download</a></div>
-      <div class="ptsdoc"><span>Renewal</span><a href="point-structure-renewal.pdf" target="_blank" rel="noopener">View</a><a href="point-structure-renewal.pdf" download="Certified Consultant Point Structure - Renewal.pdf">Download</a></div>
-      <h3 style="margin-top:14px">Certified Consultants</h3>
-      <div id="listCert"></div>
-      <h3 style="margin-top:14px">Applying Now</h3>
-      <div id="listApp"></div>
-      <div id="listTry"></div>
-    </aside>
-    <section id="pane" aria-live="polite"><div class="card"><div class="empty">Loading the scorecards&hellip;</div></div></section>
-  </div>
+  <section class="pickcard" aria-label="Companies">
+    <div class="pk-top">
+      <div class="pk-find"><label for="any">Score Any Company</label>
+        <div class="try"><input class="find" id="any" list="anylist" placeholder="Type a company name" aria-label="Type a company name"><button class="btn" type="button" id="anygo">Score</button></div>
+        <datalist id="anylist"></datalist></div>
+      <div class="pk-docs"><span class="pk-lab">Point Structure</span>
+        <div class="ptsdoc"><span>Initial</span><a href="point-structure-initial.pdf" target="_blank" rel="noopener">View</a><a href="point-structure-initial.pdf" download="Certified Consultant Point Structure - Initial.pdf">Download</a></div>
+        <div class="ptsdoc"><span>Renewal</span><a href="point-structure-renewal.pdf" target="_blank" rel="noopener">View</a><a href="point-structure-renewal.pdf" download="Certified Consultant Point Structure - Renewal.pdf">Download</a></div>
+      </div>
+    </div>
+    <div class="pk-group"><h3>Certified Consultants</h3><div class="cos" id="listCert"></div></div>
+    <div class="pk-group"><h3>Applying Now</h3><div class="cos" id="listApp"></div></div>
+    <div id="listTry"></div>
+  </section>
+  <section id="pane" aria-live="polite"><div class="card"><div class="empty">Loading the scorecards&hellip;</div></div></section>
   <p class="stamp" id="stamp"></p>
 </main>
 <div class="toast" id="toast" role="status"></div>
@@ -351,9 +365,9 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   function drawList() {
     var c = APPS.filter(function (a) { return a.certified; }), i = APPS.filter(function (a) { return !a.certified; });
     $("listCert").innerHTML = c.length ? c.map(listRow).join("") : '<p class="src">None.</p>';
-    $("listApp").innerHTML = i.length ? i.map(listRow).join("") : '<p class="src" style="margin:4px">No consultant applications open.</p>';
+    $("listApp").innerHTML = i.length ? i.map(listRow).join("") : '<p class="src" style="margin:2px 0">No consultant applications open.</p>';
     var t = Object.keys(state.adhoc);
-    $("listTry").innerHTML = t.length ? '<h3 style="margin-top:14px">Scored Just Now</h3>' + t.map(function (n) { return listRow({ org: n, adhoc: true }); }).join("") : "";
+    $("listTry").innerHTML = t.length ? '<div class="pk-group"><h3>Scored Just Now</h3><div class="cos">' + t.map(function (n) { return listRow({ org: n, adhoc: true }); }).join("") + "</div></div>" : "";
     $("anylist").innerHTML = ORGS.map(function (o) { return '<option value="' + esc(o.name) + '">'; }).join("");
   }
   function draw() {
@@ -371,7 +385,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     var opts = CS.HAND.map(function (k) { return '<option value="' + k + '">' + esc(CS.ITEMS[k].name) + " (" + CS.ITEMS[k].pts + ")</option>"; }).join("");
     var off = (ed.remove || []).map(function (n) { return '<span class="offp"><s>' + esc(n) + '</s> <button class="x" type="button" data-unrm="' + esc(n) + '">Put Back</button></span>'; }).join("");
     html += '<div class="card tools"><div class="toolrow"><b>Adjust This Scorecard</b><span class="src">Select a person on the right to take them off (Not Theirs). Points added here show with a Remove button.</span>' +
-      '<button class="btn ghost" type="button" id="dl" style="margin-left:auto;padding:6px 11px">Download for Excel</button></div>' +
+      '<button class="btn ghost" type="button" id="dl" style="margin-left:auto;padding:6px 11px">Download PDF</button></div>' +
       '<div class="addf" style="grid-template-columns:1fr auto"><input id="addp" placeholder="Add a person who works there (full name)" aria-label="Add a person"><button class="btn" type="button" id="addpgo">Add Person</button></div>' +
       '<div class="addf"><select id="hcode" aria-label="What they did">' + opts + '</select><input id="hwho" placeholder="Who (optional)" aria-label="Who"><input id="hwhat" placeholder="What and where" aria-label="What and where"><input id="hdate" type="date" aria-label="Date" value="' + today() + '"><button class="btn" type="button" id="hgo">Add Points</button></div>' +
       (off ? '<div class="toolrow offrow"><span class="src">Taken off this company:</span> ' + off + "</div>" : "") + "</div>";
@@ -425,12 +439,60 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       var it = { id: "h" + Date.now().toString(36), code: code, person: $("hwho").value.trim() || null, detail: what, date: $("hdate").value || today() };
       try { it.by = window.ResourcesSession.user().name || null; } catch (e) {}
       editDoc(name, function (d) { d.items.push(it); }); };
-    $("dl").onclick = function () {
-      var rows = [["Category", "Item", "Person", "Detail", "Source", "Points"]].concat(r.items.map(function (i) { return [r.categories[i.cat].label, i.name, i.person || "The company", i.detail, i.source, i.pts]; }));
-      rows.push([], ["Total", "", "", "", "", r.total]);
-      var csv = rows.map(function (x) { return x.map(function (v) { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(","); }).join("\r\n");
-      var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = "Points Scorecard - " + name + " - " + r.asOf + ".csv"; a.click();
-    };
+    $("dl").onclick = function () { scorecardPdf(name, r); };
+  }
+  /* A branded PDF of the company's scorecard, to send to the company (Jonna, 8 Dec 2026; replaces Download for Excel).
+     It is drawn as a print page in a hidden frame; the browser's print window saves it as a PDF. Nothing internal is
+     on it: no sources, no MISMO notes. */
+  function scorecardPdf(name, r) {
+    var logo = document.getElementById("mismo-logo"), sym = logo ? logo.outerHTML : "";
+    var CAT_C = { membership: "#2477b8", leadership: "#14486e", participation: "#1baf7a", mismoEd: "#eb6834", otherEd: "#eda100", ancillary: "#e87ba4" };
+    var keys = CS.CATS.map(function (c) { return c.key; }).filter(function (k) { return r.categories[k]; });
+    var met = keys.filter(function (k) { return r.categories[k].met; }).length;
+    var sizeTxt = r.size === "small" ? "10 employees or fewer" : "11 employees or more";
+    var kindTxt = r.kind === "renewal" ? "Renewal" : "Initial Certification";
+    var cats = keys.map(function (k) {
+      var c = r.categories[k], pct = c.min ? Math.min(100, Math.round(100 * c.points / c.min)) : (c.points ? 100 : 0);
+      return '<div class="ct" style="--c:' + (CAT_C[k] || "#2477b8") + '"><div class="ct-h"><b>' + esc(c.label) + '</b><span class="' + (c.met ? "ok" : "no") + '">' + (c.met ? "Met" : "Short " + (c.min - c.points)) + "</span></div>" +
+        '<div class="ct-n"><em>' + c.points + "</em><i>" + (c.min ? "of " + c.min + " minimum" : "no minimum") + '</i></div><div class="ct-bar"><s style="width:' + pct + '%"></s></div></div>';
+    }).join("");
+    var people = r.people.filter(function (p) { return p.points > 0; }).map(function (p) { return "<tr><td>" + esc(p.name) + '</td><td class="n">' + p.points + "</td></tr>"; }).join("");
+    var detail = keys.map(function (k) {
+      var rows = r.items.filter(function (i) { return i.cat === k; });
+      if (!rows.length) return "";
+      return '<tr class="cr" style="--c:' + (CAT_C[k] || "#2477b8") + '"><td colspan="3">' + esc(r.categories[k].label) + '</td><td class="n">' + r.categories[k].points + "</td></tr>" + rows.map(function (i) {
+        return "<tr><td>" + esc(i.name) + "</td><td>" + esc(i.person || name) + '</td><td class="d">' + esc(i.detail || "") + '</td><td class="n">' + i.pts + "</td></tr>";
+      }).join("");
+    }).join("");
+    var css = "@page{size:Letter;margin:0.45in 0.5in}*{box-sizing:border-box}body{margin:0;font-family:'IBM Plex Sans',-apple-system,'Segoe UI',sans-serif;color:#0d314c;font-size:9.5pt;line-height:1.35;-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
+      ".band{background:#0d314c;border-bottom:4px solid #74bfeb;border-radius:6px;display:flex;align-items:center;gap:12px;padding:12px 16px}.plate{background:#fff;border-radius:4px;padding:6px 10px;line-height:0}.plate svg{height:19px;width:auto}.band .t{margin-left:auto;color:#a9d8f3;font-size:8pt;letter-spacing:.14em;text-transform:uppercase;font-weight:600}" +
+      ".head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin:16px 0 12px}.kick{display:inline-block;background:#e4f2fb;color:#14486e;font-weight:700;font-size:8pt;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:3px}" +
+      "h1{font-size:20pt;margin:6px 0 3px;letter-spacing:-.015em}.meta{color:#456179;font-size:9pt}.total{text-align:right;flex:0 0 auto}.total b{display:block;font-size:34pt;line-height:1;font-family:'IBM Plex Mono',monospace}.total span{font-size:8pt;color:#456179;text-transform:uppercase;letter-spacing:.08em}" +
+      ".verdict{margin:0 0 12px;padding:9px 12px;border-radius:6px;font-weight:600;font-size:10pt}.verdict.yes{background:#e3f4ee;color:#0b6b4f}.verdict.no{background:#fdf1e3;color:#7f5610}" +
+      ".cts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}.ct{border:1px solid #d5e2ed;border-top:4px solid var(--c);border-radius:6px;padding:8px 10px}.ct-h{display:flex;justify-content:space-between;gap:6px;align-items:flex-start}.ct-h b{font-size:8.8pt;line-height:1.2}" +
+      ".ct-h span{font-size:7.5pt;font-weight:700;padding:1px 6px;border-radius:3px;white-space:nowrap}.ct-h .ok{background:#e3f4ee;color:#0b6b4f}.ct-h .no{background:#fdf1e3;color:#7f5610}.ct-n{margin:5px 0}.ct-n em{font-style:normal;font-family:'IBM Plex Mono',monospace;font-size:17pt;font-weight:600;margin-right:6px}.ct-n i{font-style:normal;color:#456179;font-size:8.3pt}" +
+      ".ct-bar{height:5px;background:#e9f1f8;border-radius:3px;overflow:hidden}.ct-bar s{display:block;height:100%;background:var(--c);text-decoration:none}" +
+      "h2{font-size:10.5pt;margin:12px 0 6px;padding-bottom:4px;border-bottom:1px solid #a9d8f3}.cols{display:grid;grid-template-columns:2.2in 1fr;gap:18px;align-items:start}" +
+      "table{width:100%;border-collapse:collapse}td{padding:3.5px 6px;border-bottom:1px solid #e5eef5;vertical-align:top;font-size:8.8pt}td.n{text-align:right;font-family:'IBM Plex Mono',monospace;white-space:nowrap}td.d{color:#456179}" +
+      "tr.cr td{background:#f6fafd;font-weight:700;font-size:8.8pt}tr.cr td:first-child{border-left:4px solid var(--c)}tr{break-inside:avoid}.foot{margin-top:14px;padding-top:7px;border-top:2px solid #74bfeb;font-size:7.8pt;color:#456179}";
+    var html = '<!doctype html><html><head><meta charset="utf-8"><title>Points Scorecard - ' + esc(name) + " - " + r.asOf + '</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"><style>' + css + "</style></head><body>" +
+      '<svg width="0" height="0" style="position:absolute">' + sym + "</svg>" +
+      '<div class="band"><span class="plate"><svg viewBox="0 0 708 108"><use href="#mismo-logo"/></svg></span><span class="t">Certified Consultant Points Scorecard</span></div>' +
+      '<div class="head"><div><span class="kick">' + kindTxt + '</span><h1>' + esc(name) + '</h1><div class="meta">As of ' + fmt(r.asOf) + " · minimums for " + sizeTxt + " · participation and ancillary points from " + fmt(r.from) + '</div></div><div class="total"><b>' + r.total + "</b><span>Total Points</span></div></div>" +
+      '<div class="verdict ' + (r.meetsAll ? "yes" : "no") + '">' + (r.meetsAll ? "Meets the minimum in every category." : met + " of " + keys.length + " category minimums met.") + "</div>" +
+      '<div class="cts">' + cats + "</div>" +
+      '<div class="cols"><div><h2>Who Earned Points</h2><table>' + (people || '<tr><td>No individual points yet.</td></tr>') + '</table></div><div><h2>Points by Category</h2><table>' + (detail || '<tr><td>No points yet.</td></tr>') + "</table></div></div>" +
+      '<div class="foot">MISMO Certified Consultant Point Structure. Leadership and education count when held on the scorecard date; participation and ancillary points count in the 12 months before it. Prepared ' + fmt(today()) + ".</div></body></html>";
+    var old = document.getElementById("pdf-frame"); if (old) old.remove();
+    var f = document.createElement("iframe");
+    f.id = "pdf-frame"; f.setAttribute("aria-hidden", "true"); f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+    document.body.appendChild(f);
+    var d = f.contentWindow.document; d.open(); d.write(html); d.close();
+    var title = document.title;
+    function go() { try { document.title = d.title; f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast("The PDF could not be opened. Try again.", true); } setTimeout(function () { document.title = title; }, 1500); }
+    var fonts = d.fonts && d.fonts.ready ? d.fonts.ready : Promise.resolve();
+    Promise.race([fonts, new Promise(function (res) { setTimeout(res, 1500); })]).then(function () { setTimeout(go, 150); });
+    toast("Choose Save as PDF in the print window.");
   }
   function pick(name) { state.slug = slug(name); state.name = name; state.kind = null; state.asOf = null; state.size = null; draw(); try { window.scrollTo(0, 0); } catch (e) {} }
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-co]"); if (b) pick(b.getAttribute("data-co")); });
