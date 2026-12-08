@@ -183,6 +183,13 @@ button.mail:focus-visible{outline:2px solid var(--k);outline-offset:2px}
 .mail .c{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}
 .mail .x{font-size:12px;color:var(--ink-2);font-weight:600;white-space:nowrap;text-align:right;padding-top:10px}
 .mail.held{background:linear-gradient(90deg,var(--warn-soft),var(--surface) 40%)}
+.rsb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 10px 122px;font-size:12.5px;color:var(--ink-2)}
+.rsb .lbtn{padding:4px 10px;font-size:12px}
+.rsb .ok{color:var(--ink-2)}.rsb .bad{color:#c0392b;font-weight:600}
+.rsf{display:flex;flex-direction:column;gap:6px;width:100%;max-width:620px;padding:10px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface)}
+.rsf input{font:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--ink);width:100%;box-sizing:border-box}
+.rsf .row{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:760px){.rsb{margin-left:50px}}
 .nil{border:1px dashed var(--border-strong);border-radius:9px;padding:26px 18px;text-align:center;color:var(--ink-2);margin-top:12px}
 .nil b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
 .nil button{margin-top:10px}
@@ -278,6 +285,48 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, json: j || {} }; }); });
   }
   function read(name) { return call('/data/' + name).then(function (r) { if (r.status === 404) return {}; if (r.status !== 200) throw new Error(name + ' could not be read (' + (r.json.error || r.status) + ')'); return r.json.data || {}; }); }
+  /* Resend (Jonna, 8 Dec 2026): a renewal notice can go again to the right people. The page only asks;
+     .github/scripts/renewal-notices.js (cms-data) builds the notice again and sends it, and marks the ask sent or failed. */
+  var RQ = { docs: {}, sha: null }, RSOPEN = null;
+  function send(method, path, body) {
+    var hd = { 'Authorization': 'Bearer ' + (RS && RS.token ? RS.token() : '') }; if (body) hd['Content-Type'] = 'application/json';
+    return fetch(RELAY + '/' + PROJECT + path, { method: method, headers: hd, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, json: j || {} }; }); });
+  }
+  function readRQ() { return call('/data/db-resend-requests').then(function (r) { if (r.status === 404) return; if (r.status !== 200) throw new Error('resend list ' + r.status); RQ.docs = (r.json.data || {}).docs || {}; RQ.sha = r.json.sha || null; }); }
+  function askResend(id, body) {
+    function attempt(n) {
+      var next = JSON.parse(JSON.stringify(RQ.docs || {})); next[id] = body;
+      return send('PUT', '/data/db-resend-requests', { content: { docs: next }, sha: RQ.sha }).then(function (r) {
+        if (r.status === 200) { RQ.docs = next; RQ.sha = r.json.sha || RQ.sha; return true; }
+        if (r.status === 409 && n < 4) return readRQ().then(function () { return attempt(n + 1); });
+        if (r.status === 403) throw new Error('Asking for a resend needs Edit access to the CMS.');
+        throw new Error('Not asked (' + (r.json.error || r.status) + ').');
+      });
+    }
+    return attempt(0);
+  }
+  function asksFor(m) { return Object.keys(RQ.docs).map(function (k) { return RQ.docs[k]; }).filter(function (r) { return r && r.key === m.id; }).sort(function (a, b) { return String(b.askedAt).localeCompare(String(a.askedAt)); }); }
+  function canResend(m) { return m.kind === 'renewal' && m.id && m.notice && m.notice !== 'WORKLIST' && m.notice !== '11'; }
+  function resendBar(m) {
+    var bar = h('div', { class: 'rsb', id: 'rs-' + m.i }), last = asksFor(m)[0];
+    if (last) {
+      var who = (last.to || []).join(', ');
+      if (last.sentAt) bar.appendChild(h('span', { class: 'ok', text: '↻ Sent again ' + shortIso(last.sentAt) + ' to ' + (Array.isArray(last.sentTo) ? last.sentTo.join(', ') : (last.sentTo || who)) }));
+      else if (last.failed) bar.appendChild(h('span', { class: 'bad', text: 'Resend failed: ' + (typeof last.failed === 'string' ? last.failed : 'see the renewal job') }));
+      else bar.appendChild(h('span', { class: 'ok', text: '↻ Resend to ' + who + ' asked ' + shortIso(last.askedAt) + (last.askedBy ? ' by ' + last.askedBy : '') + ', going out in a few minutes' }));
+    }
+    if (RSOPEN === m.i) {
+      var start = m.to.filter(function (a) { return !/certifications@mismo\.org/i.test(a); }).join(', ');
+      var inp = h('input', { type: 'text', id: 'rsin-' + m.i, value: start, 'aria-label': 'Send to' });
+      bar.appendChild(h('div', { class: 'rsf' },
+        h('b', { text: 'Send “' + m.subject + '” again' }),
+        h('span', { text: 'To (separate addresses with commas). certifications@mismo.org is copied as usual. The wording is rebuilt from today’s record.' }),
+        inp, h('span', { class: 'bad', id: 'rserr-' + m.i }),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'lbtn', 'data-rsgo': String(m.i), text: 'Send Again' }), h('button', { type: 'button', class: 'lbtn', 'data-rsx': '1', text: 'Cancel' }))));
+    } else bar.appendChild(h('button', { type: 'button', class: 'lbtn', 'data-rs': String(m.i), text: last ? 'Resend Again…' : 'Resend…' }));
+    return bar;
+  }
   var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var TZ = 'America/New_York';
@@ -397,6 +446,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       h('span', { class: 'w' }, hd, h('span', { class: 's', text: m.subject }), to, chips.childNodes.length ? chips : null),
       h('span', { class: 'x', text: m.extra || '' }));
   }
+  function item(m) { var f = document.createDocumentFragment(); f.appendChild(card(m)); if (canResend(m)) f.appendChild(resendBar(m)); return f; }
   function render() {
     renderHero(); renderBoard(); renderFilters();
     var rows = ALL.filter(function (m) { return inWindow(m, F.w) && ofKind(m, F.k) && matches(m); });
@@ -414,7 +464,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     rows.forEach(function (m) {
       var dk = dayKey(m.at);
       if (dk !== last) { var n = rows.filter(function (x) { return dayKey(x.at) === dk; }).length; L.appendChild(h('div', { class: 'sday' }, dayLabel(dk), h('span', { text: n + (n === 1 ? ' email' : ' emails') }))); last = dk; }
-      L.appendChild(card(m));
+      L.appendChild(item(m));
     });
   }
   /* a kind or window with nothing in it widens to the nearest one that has something */
@@ -446,6 +496,23 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     if (t.hasAttribute('data-k')) { F.k = t.getAttribute('data-k'); widen(); render(); return; }
     if (t.hasAttribute('data-w')) { F.w = t.getAttribute('data-w'); render(); }
   });
+  $('list').addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-rs],[data-rsx],[data-rsgo]') : null; if (!t) return;
+    function redraw(m) { var old = $('rs-' + m.i); if (old) old.parentNode.replaceChild(resendBar(m), old); }
+    var cur = ALL.filter(function (x) { return x.i === RSOPEN; })[0];
+    if (t.hasAttribute('data-rsx')) { RSOPEN = null; if (cur) redraw(cur); return; }
+    if (t.hasAttribute('data-rs')) { RSOPEN = +t.getAttribute('data-rs'); if (cur) redraw(cur); var m = ALL.filter(function (x) { return x.i === RSOPEN; })[0]; if (m) { redraw(m); var i = $('rsin-' + m.i); if (i) i.focus(); } return; }
+    var g = ALL.filter(function (x) { return String(x.i) === t.getAttribute('data-rsgo'); })[0]; if (!g) return;
+    var to = $('rsin-' + g.i).value.split(/[;,\s]+/).map(function (x) { return x.trim(); }).filter(Boolean), err = $('rserr-' + g.i);
+    var bad = to.filter(function (a) { return !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a); });
+    if (!to.length || bad.length) { err.textContent = !to.length ? 'Add at least one address.' : 'Check: ' + bad.join(', '); return; }
+    if (!confirm('Send “' + g.subject + '” again to ' + to.join(', ') + ' (certifications@ copied)?')) return;
+    t.disabled = true; t.textContent = 'Asking…';
+    var by = null; try { by = RS.user().name || null; } catch (x) {}
+    askResend('rs-' + Date.now().toString(36), { log: 'notice', key: g.id, to: to, askedBy: by, askedAt: new Date().toISOString() })
+      .then(function () { RSOPEN = null; redraw(g); })
+      .catch(function (x) { t.disabled = false; t.textContent = 'Send Again'; err.textContent = String((x && x.message) || x); });
+  });
   $('q').addEventListener('input', function () { F.q = $('q').value; render(); });
   $('list').addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('[data-open]') : null; if (!b) return;
@@ -463,8 +530,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         held: !!d.held, copied: to.some(function (a) { return /certifications@mismo\.org/i.test(a); }), label: d.program || 'CMSP / AMSP',
         extra: (d.attachments || []).length ? 'Certificate Attached' : null }); });
     Object.keys(rn).forEach(function (id) { var d = rn[id]; if (!d || !d.sentAt) return; var to = addresses(d.sentTo);
-      ALL.push({ kind: 'renewal', key: d.key || null, product: d.product || null, at: new Date(d.sentAt), org: d.org || '', program: d.program || '', subject: d.subject || '', to: to, would: d.wouldHaveGoneTo || [],
-        held: !!d.heldBack, copied: to.some(function (a) { return /certifications@mismo\.org/i.test(a); }), label: NAMES[d.notice] || ('Notice ' + d.notice), extra: d.dueOn ? 'Due ' + shortIso(d.dueOn) : null }); });
+      ALL.push({ kind: 'renewal', id: id, notice: d.notice != null ? String(d.notice) : null, key: d.key || null, product: d.product || null, at: new Date(d.sentAt), org: d.org || '', program: d.program || '', subject: d.subject || '', to: to, would: d.wouldHaveGoneTo || [],
+        held: !!d.heldBack, copied: to.some(function (a) { return /certifications@mismo\.org/i.test(a); }), label: (NAMES[d.notice] || ('Notice ' + d.notice)) + (d.resendOf ? ' · Sent Again' : ''), extra: d.dueOn ? 'Due ' + shortIso(d.dueOn) : null }); });
     Object.keys(st).forEach(function (id) { var d = st[id]; if (!d || !d.sentAt) return; var to = addresses(d.sentTo);
       ALL.push({ kind: 'stage', row: d.row != null ? d.row : null, product: d.product || null, at: new Date(d.sentAt), org: d.org || '', program: d.program || '', subject: d.subject || '', to: to, would: d.wouldHaveGoneTo || [],
         held: !!d.held, copied: to.some(function (a) { return /certifications@mismo\.org/i.test(a); }), label: d.kind === 'followUp' ? 'Reminder' : d.releaseOf ? 'Released After Review' : 'Stage Email',
@@ -481,7 +548,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   if (!RS || !RS.requireAccess) { $('list').innerHTML = '<div class="banner bad"><b>The MISMO Resources sign-in did not load.</b> Reload the page.</div>'; return; }
   RS.requireAccess(PROJECT, { toolName: 'Sent Emails', eyebrow: 'Programs & Operations' }).then(function () {
     if (RS.mount) RS.mount($('rs-account'));
-    return Promise.all([read('db-notice-log'), read('db-stage-notice-log'), read('db-mark-license'), read('db-ind-log')]);
+    return Promise.all([read('db-notice-log'), read('db-stage-notice-log'), read('db-mark-license'), read('db-ind-log'), readRQ().catch(function () {})]);
   }).then(load).catch(function (e) {
     if (e && (e.code === 'NO_ACCESS' || e.code === 'SIGNED_OUT')) return;
     $('list').innerHTML = ''; $('list').appendChild(h('div', { class: 'banner bad' }, h('b', { text: 'The sent emails could not be loaded. ' }), String((e && e.message) || e)));
