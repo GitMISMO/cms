@@ -2851,6 +2851,7 @@
 .pv-seg button.on b{color:#fff}
 .pv-find{font:inherit;font-size:13px;padding:8px 11px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--ink);width:260px;max-width:100%}
 .grp{margin:0 0 24px}
+.pv-cert{margin:0 0 22px}.pv-cert-h{font-size:15.5px;font-weight:700;margin:0 0 10px;color:var(--ink)}.pv-cert-h span{font-size:12px;font-weight:700;background:var(--surface-3);border-radius:3px;padding:1px 7px;color:var(--ink-2);margin-left:4px}.pv-cert .grp{margin-bottom:14px}
 .grp-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:0 0 8px;border-bottom:2px solid var(--border);margin-bottom:8px}
 .grp-h b{font-size:15px}
 .grp-h span{font-size:12px;font-weight:700;background:var(--surface-3);border-radius:3px;padding:1px 7px;color:var(--ink-2)}
@@ -3741,6 +3742,18 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         c.outsideMacts = true;
     }));
     D.certifications = (D.certifications || []).concat(D.pipelineCertifications || []);
+    /* Not certified until the first year is done (Jonna, 8 Dec 2026: Teraverde showed as AI Governance certified while
+       it waits for portal access). The records carried a few first-time applicants as Active: no anniversary, never
+       first certified, the first year not complete and no cycle completed. They show as Applying and count nowhere
+       as certified until approval. */
+    D.certifications.forEach((function(c) {
+        if (c && c.live && !c.anniversary && !c.originalCertifiedOn && c.initialComplete === false && !(c.cycleHistory || []).some((function(h) { return h && h.completedOn; }))) {
+            c.live = false;
+            c.status = "Applying";
+            c.notYetCertified = true;
+            c.headline = "Applying: not certified yet";
+        }
+    }));
     var BASE_INFLIGHT = (D.inFlight || []).concat(D.newApplications || [], D.pipelines || []);
     D.inFlight = BASE_INFLIGHT.slice();
     function joinInFlight() {
@@ -9043,9 +9056,13 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             if (prog && prog.demo === true && STATE.AwaitingDemoSelection) {
                 recordMove(f, "AwaitingDemoSelection", null, "Paid" + (body.orderId ? ", Aptify order " + body.orderId : "") + ", so it moved on to picking the demo date");
                 movedOn = true;
+            } else if (f.program === "AI Governance" && STATE.AwaitingReviewSelection) {
+                /* AI Governance (Jonna, 8 Dec 2026): once paid it waits for Jonathan to open its portal */
+                recordMove(f, "AwaitingReviewSelection", null, "Paid" + (body.orderId ? ", Aptify order " + body.orderId : "") + ", so it is waiting for portal access");
+                movedOn = "portal";
             }
         }
-        toast(what.charAt(0).toUpperCase() + what.slice(1) + (movedOn ? ", and " + f.org + " moved on to Awaiting Demo Selection." : "."));
+        toast(what.charAt(0).toUpperCase() + what.slice(1) + (movedOn === "portal" ? ", and " + f.org + " is now waiting for AI Governance portal access." : movedOn ? ", and " + f.org + " moved on to Awaiting Demo Selection." : "."));
         renderAll();
     }
     function feeLine(f) {
@@ -14720,6 +14737,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                 + '<span class="mv-foot">' + (d ? '<span class="pv-tag cal">' + esc(fmt(d)) + "</span>" : "") + '<span class="pv-tag">' + esc(stateLabelOf(f, st)) + '</span><span class="mv-go">Open ›</span></span></button>';
         })).join("") + "</div>" : '<div class="calm"><b>Nothing is waiting on you.</b> New work arrives here the moment a company books, sends its evidence, or MISMO asks you something.</div>';
         out += "</section>";
+        if (asFirm === "MISMO") out += pvByCert(shown);
         var counts = PV_JOURNEY.map((function() { return { n: 0, mine: 0 }; }));
         shown.forEach((function(f) { var i = pvStop(f); counts[i].n++; if (pvMine(f)) counts[i].mine++; }));
         out += '<section class="ov-sec"><div class="ov-h"><h2>The Certification Journey</h2><p>Every engagement passes through the same seven stops. The highlighted ones are where you act; the numbers are your engagements at each stop. Select a stop to list them.</p></div><div class="jmap">'
@@ -14749,6 +14767,52 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             body += '<div class="grp"><div class="grp-h ' + g[0] + '"><b>' + esc(g[1]) + "</b><span>" + rows.length + "</span><i>" + esc(g[2]) + '</i></div><div class="ers">' + rows.map((function(f) { return pvRow(f, g[0]); })).join("") + "</div></div>";
         }));
         var op = $("as-open"); if (op) { op.innerHTML = eo + (body || '<div class="calm">Nothing here right now.</div>') + '<div class="calm" id="pv-none" hidden>No company matches that search.</div>'; pvFind(); }
+    }
+    /* MISMO's portal Overview: every engagement by certification type (Jonna, 8 Dec 2026). AI Governance is listed
+       whoever assesses it, because MISMO opens the AI Governance portal: Pending Portal Access holds the paid ones
+       waiting for Jonathan, apart from those still waiting on documents or payment. A paid application counts as
+       pending portal access straight away, even before its stage has moved on. */
+    var PV_OFF = [ "Certified", "NotCertified", "Canceled", "ApplicationExpired", "ApprovedPendingLicense", "LicenseSent" ];
+    var PV_PREPAY = [ "Draft", "DocumentsRequested", "AgreementSent", "AwaitingPayment" ];
+    var PV_CERT_ORDER = [ "AI Governance", "FRAME", "Consultant", "Product", "RON", "eClosing", "eVault" ];
+    function aigPortalPending(f) {
+        var st = currentState(f);
+        if (st === "AwaitingReviewSelection") return true;
+        if (st === "AwaitingPayment") { try { return !!fuPayment(f).paid; } catch (e) { return false; } }
+        return false;
+    }
+    function pvByCert(shown) {
+        var list = shown.slice(), seen = {};
+        list.forEach((function(f) { seen[f.row] = 1; }));
+        (D.inFlight || []).forEach((function(f) { if (f && f.program === "AI Governance" && !seen[f.row]) { list.push(f); seen[f.row] = 1; } }));
+        list = list.filter((function(f) { return PV_OFF.indexOf(currentState(f)) < 0; }));
+        var by = {};
+        list.forEach((function(f) { (by[f.program || "Other"] = by[f.program || "Other"] || []).push(f); }));
+        var progs = Object.keys(by).sort((function(a, b) {
+            var x = PV_CERT_ORDER.indexOf(a), y = PV_CERT_ORDER.indexOf(b);
+            return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || a.localeCompare(b);
+        }));
+        var az = function(a, b) { return String(a.org).localeCompare(String(b.org)); };
+        function grp(key, title, sub, rows) {
+            if (!rows.length) return "";
+            return '<div class="grp"><div class="grp-h ' + key + '"><b>' + esc(title) + "</b><span>" + rows.length + "</span><i>" + esc(sub) + '</i></div><div class="ers">' + rows.sort(az).map((function(f) { return pvRow(f, "coming"); })).join("") + "</div></div>";
+        }
+        var out = '<section class="ov-sec"><div class="ov-h"><h2>Engagements by Certification</h2><p>Every open engagement on this board, by certification type. AI Governance lists every applicant, whoever assesses it, because MISMO opens the AI Governance portal. Select one to open the record.</p></div>';
+        if (!progs.length) return out + '<div class="calm">No open engagements.</div></section>';
+        progs.forEach((function(p) {
+            var rows = by[p];
+            out += '<div class="pv-cert"><h3 class="pv-cert-h">' + esc(p) + " <span>" + rows.length + "</span></h3>";
+            if (p === "AI Governance") {
+                var pend = rows.filter(aigPortalPending);
+                var pre = rows.filter((function(f) { return !aigPortalPending(f) && PV_PREPAY.indexOf(currentState(f)) >= 0; }));
+                var rest = rows.filter((function(f) { return pend.indexOf(f) < 0 && pre.indexOf(f) < 0; }));
+                out += grp("you", "Pending Portal Access", "Paid and ready. Waiting for Jonathan to open their AI Governance portal.", pend)
+                    + grp("coming", "Waiting on Documents or Payment", "Still applying: the agreement, the application or the payment is outstanding.", pre)
+                    + grp("queue", "In the Portal or Being Assessed", "Portal open, or with the assessor.", rest);
+            } else out += grp("queue", "Open", "Where each one stands.", rows);
+            out += "</div>";
+        }));
+        return out + "</section>";
     }
     function pvFind() {
         var q = String((pvF && pvF.q) || "").trim().toLowerCase(), any = false;
