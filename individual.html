@@ -1689,7 +1689,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   function lapsedThisWeek(c) { var d = lapsedOn(c); return !!d && d <= today() && d > addDays(today(), -7); }
   function expRow(c) {
     var lo = lapsedOn(c), week = lapsedThisWeek(c);
-    return h('tr', { 'data-cid': c.id }, checkCell(c), h('td', null, rowName(c)),
+    return h('tr', { 'data-cid': c.id, id: 'cx-' + c.id }, checkCell(c), h('td', null, rowName(c)),
       h('td', null, h('span', { class: 'tgs' }, c.status === 'Expired' ? tg('Expired, Renewal in Progress', 'info') : tg('Lapsed', ''), week ? tg('Lapsed This Week', 'warn') : null, isTest(c) ? tg(c.tour ? 'Sample' : 'Test', 'test') : null)),
       h('td', { class: 'num' }, shortDate(c.expiry)), h('td', { class: 'small' }, (lo ? 'Lapsed ' + shortDate(lo) + ' · ' : '') + 'Certified ' + shortDate(c.certDate)), h('td', { class: 'lact' }, certCell(c)));
   }
@@ -2226,6 +2226,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       ['Points Check and Verifying', 'every open application\u2019s points are checked against MISMO\u2019s records (the ones the points calculator reads). A renewal sent from ' + longDate((CFG.autoVerify || {}).from || '') + ' on is verified on its own when every activity is in those records and nothing is flagged; a Champion comp is applied if the company has one left, and they are renewed on the spot. Otherwise the verified email asks for the fee. A new CMSP\u2019s points are checked the same way, but you still verify it for the reference.'],
       ['Payments', 'CMSP and AMSP fees are recorded from MISMO Money\u2019s Aptify payments, a day behind, when the name, amount and date clearly match one open application, and the next step follows. The emails that ask for a fee say it can take up to two business days to reach us.'],
       ['Lapsed This Week', 'tags anyone on a program\u2019s Expired list who lapsed in the last 7 days; the list runs most recently lapsed first.'],
+      ['Emails to Staff', 'AMSP alerts go to certifications@mismo.org with a subject starting \u201cFor Vanessa:\u201d: new enrollments to verify, renewals that need a points check, lapses (the morning after), payments to confirm, fees unpaid 30 days after verifying, and a list of AMSPs expiring in the next 30 days on the first business day of each week. Each one\u2019s button opens the application here. A weekly digest of CMSP and AMSP enrollments and renewals goes to certifications@, Vanessa, Perry and Jonna.'],
       ['Emails', 'go out right away: receipts, Application Verified, exam access, congratulations, Renewal Successful. Renewal reminders go at 9:00 AM Eastern, 60, 45, 30, 15 and 5 days before expiry and on the day, and stop once a renewal is submitted.'],
       ['Certificates', 'are made in the current design when someone is certified or renewed, and every Download gives that design.'],
       ['Certification dates', ': a new CMSP is dated the day they passed the exam; a new AMSP the day the last step was done; a renewal finished on time the day after the old one expires.'],
@@ -2270,6 +2271,18 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
        showing, the CMS asks the same with a message {openPerson: id}. */
     var wantPerson = null; try { wantPerson = new URLSearchParams(location.search).get('person'); } catch (e) {}
     if (wantPerson && people()[wantPerson]) setTimeout(function () { openPerson(wantPerson); }, 60);
+    /* Links in the certification alert emails (Perry, Dec 7, 2026): ?open=<application> opens it where it is (its card
+       in In Progress, or its row under Expired), and ?prog=AMSP&tab=current opens that program's tab. */
+    var q = null; try { q = new URLSearchParams(location.search); } catch (e) {}
+    var wantOpen = q && q.get('open'), wantProg = q && q.get('prog'), wantTab = q && q.get('tab');
+    if (wantOpen && cycles()[wantOpen] && !wantPerson) setTimeout(function () {
+      var cy = cycles()[wantOpen];
+      setProg(cy.program);
+      if (cy.certDate && ['Lapsed', 'Expired'].indexOf(cy.status) >= 0) go('expired', null, 'cx-' + wantOpen);
+      else if (cy.certDate) go('current');
+      else go('progress', null, 'cy-' + wantOpen);
+    }, 60);
+    else if (wantProg && (CFG.programs || {})[wantProg] && !wantPerson) setTimeout(function () { setProg(wantProg); go(['all', 'progress', 'current', 'expired'].indexOf(wantTab) >= 0 ? wantTab : 'progress'); }, 60);
     window.addEventListener('message', function (ev) {
       if (ev.origin !== location.origin || !ev.data || !ev.data.openPerson) return;
       if (people()[ev.data.openPerson]) openPerson(String(ev.data.openPerson));
