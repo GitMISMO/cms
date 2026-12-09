@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 9:** The Action Queue is the signed-in person's own: the VP's On Your Plate and Needs You hold only Your Approvals (results, scope decisions and portal access waiting on him) and the engagements MISMO assesses itself that wait on the assessor (MISMO Assessor Portal). Company follow-ups, invoices and other staff tasks stay with staff; every other list is unchanged.
 - **Dec 8:** CMSP & AMSP records are kept in smaller files (CN-413): the applications and renewals are saved one file per program and year submitted instead of one file that had reached 70% of the save limit. Nothing looks different and every record is unchanged; a save writes only the file its record is in.
 - **Dec 8:** Company records open on Where Each Certification Stands: one card per certification, with any open renewal on the same card, saying in plain words where it stands, the anniversary (how long until or since), the next move and who it waits on, the last email and who it went to, and the money. A renewal's record and a certification's full record show the same four answers at the top. Past anniversaries read "35 days ago" (not "in -35 days"), and Also on Every Email no longer repeats a primary contact listed with commas.
 - **Dec 8:** AI Governance version 2 (the example portal): the company adds its own use cases, a Documents step after Control Areas takes several files at once (drag and drop) and tags each with its control areas and use cases, and ?start=blank opens a blank test run.

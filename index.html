@@ -5831,6 +5831,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         [ "fu-demo", "Follow Up: Demo Not Booked", "Paid, but no demonstration date picked after the weekly reminders." ],
         [ "website", "Update Their mismo.org Listing", "They sent new details for mismo.org on their renewal page. Approve and Publish puts them on the Website Card and on their provider page on mismo.org in one step." ],
         [ "fu-quiet", "Follow Up: Gone Quiet", "Nothing has moved for 30 days while it waits on the company. Hover over a card's status line to see what is happening and what to do, and over any button to see what it does." ],
+        [ "vp-approve", "Your Approvals", "Results, scope decisions and portal access waiting on you. Each opens its record; decide it on My Approvals." ],
+        [ "vp-assess", "MISMO Assessor Portal", "Engagements MISMO assesses itself that are waiting on the assessor. Record the next step in the MISMO Assessor Portal." ],
         [ "hold-check", "Check In: Hold Due to End", "On hold, and the date they expected to start again has come. Ask whether they are ready, then release the hold." ]
     ];
     (function() {
@@ -6096,7 +6098,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         ApprovedPendingLicense: "Mark License Agreement goes out by DocuSign", LicenseSent: "Sign the Mark License Agreement", AppealOpen: "Decide the appeal",
         OnHold: "Nothing until the hold is released"
     };
-    var TQ_KIND_TONE = { invoice: "money", "app-invoice": "money", attach: "money", "fu-invoice": "money", license: "sign", expiry: "late", assessor: "assess", "fu-assessor": "assess", script: "assess",
+    var TQ_KIND_TONE = { "vp-assess": "assess", invoice: "money", "app-invoice": "money", attach: "money", "fu-invoice": "money", license: "sign", expiry: "late", assessor: "assess", "fu-assessor": "assess", script: "assess",
         welcome: "co", "fu-demo": "co", "fu-quiet": "co", record: "sign", website: "co", "hold-check": "co" };
     var tq = { view: "you", kind: "all", q: "", sort: {} };
     try { var tqSaved = JSON.parse(localStorage.getItem("cms-tq") || "null"); if (tqSaved) { tq.view = tqSaved.view || "you"; tq.sort = tqSaved.sort || {}; } } catch (e) {}
@@ -6153,7 +6155,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         var bits = [];
         bits.push(mineN ? tqEm(mineN + (mineN === 1 ? " thing needs" : " things need")) + " you" + (lateN ? ", " + tqEm(lateN + " overdue") : "") : "nothing needs you right now");
         if (you[0]) bits.push("start with " + tqEm(you[0].org) + " — " + esc(you[0].label.replace(/^Follow Up: /, "").toLowerCase()));
-        if (waitN) bits.push(tqEm(String(waitN)) + " are moving with the company, an assessor or Jonathan");
+        if (waitN) bits.push(tqEm(String(waitN)) + (m && m.person === "vp" ? " are moving with the company, an outside assessor or MISMO staff" : " are moving with the company, an assessor or Jonathan"));
         if (ann[0]) {
             var sameD = ann.filter((function(x) { return x.n === ann[0].n && x.org !== ann[0].org; })).map((function(x) { return x.org; })).filter((function(o, i, a) { return a.indexOf(o) === i; }));
             bits.push(tqEm(ann[0].org) + (sameD.length === 1 ? " and " + tqEm(sameD[0]) : sameD.length > 1 ? " and " + sameD.length + " others" : "") + (sameD.length ? " renew " : " renews ") + (ann[0].n === 0 ? "today" : "in " + tqEm(ann[0].n + (ann[0].n === 1 ? " day" : " days"))));
@@ -6483,6 +6485,29 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         if (typeof tdSubscribe === "function") tdSubscribe();   /* the queue's own records load even while it is not showing */
         lazyRun("todo", [ "queue", "invoices" ], renderTodoNow);
     }
+    /* The Action Queue is the signed-in person's own (Jonna, 9 Dec 2026: "the action queue needs to be per the person
+       signed in so for instance, no reason for jonathan to have phoenix on his plate, it should be what he has in either
+       his approval or the MISMO assessor portal"). Jonathan's plate is his approvals and the engagements MISMO assesses
+       itself that wait on the assessor; everyone else keeps the full staff queue. The lists of what others have stay. */
+    var TQ_PEOPLE = { "jkearns@mismo.org": "vp" };
+    function tqPerson() {
+        var c = null; try { c = window.ResourcesSession && window.ResourcesSession.current ? window.ResourcesSession.current() : null; } catch (e) {}
+        var who = c || me || {}, em = String(who.email || "").toLowerCase().trim();
+        if (TQ_PEOPLE[em]) return TQ_PEOPLE[em];
+        return /^jonathan kearns$/i.test(String(who.name || "").trim()) ? "vp" : "staff";
+    }
+    function tqForPerson(m) {
+        if (tqPerson() !== "vp") return m;
+        var ih = inHouseFirm(), todo = {}, wait = {};
+        Object.keys(m.todo).forEach((function(k) { todo[k] = []; }));
+        Object.keys(m.wait).forEach((function(k) { wait[k] = m.wait[k]; }));
+        var own = (m.wait.assessor || []).filter((function(f) { return ih && cycleAssessor(f) === ih; }));
+        todo["vp-approve"] = (m.wait.jonathan || []).slice();
+        todo["vp-assess"] = own;
+        wait.jonathan = [];
+        wait.assessor = (m.wait.assessor || []).filter((function(f) { return own.indexOf(f) < 0; }));
+        return { todo: todo, wait: wait, prospects: m.prospects, person: "vp" };
+    }
     function renderTodoNow() {
         var host = $("todo");
         if (!host) return;
@@ -6490,7 +6515,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         if (ae && host.contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) { tdPending = true; return; }
         tdPending = false;
         tdSubscribe();
-        var m = tdModel(), L = tqLists(m);
+        var m = tqForPerson(tdModel()), L = tqLists(m);
         if (!L[tq.view]) tq.view = "you";
         var mineN = L.all.length, lateN = L.all.filter((function(x) { return x.late; })).length, MINEV = tq.view === "you" || tq.view === "invoice" || tq.view === "all";
         var waitN = 0;
