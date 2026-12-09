@@ -18,7 +18,8 @@
     data/ind-config.json         program rules, Champion allotments and email wording (read)
     data/ind-members.json        member companies and levels, for Champion comps (read)
     data/db-ind-people.json      one record per person (read and written)
-    data/db-ind-cycles.json      one record per application or renewal (read and written)
+    data/db-ind-cycles.json      one record per application or renewal (read and written); since CN-413 (Dec 8, 2026)
+                                 an index of its parts, data/db-ind-cycles-<program>-<year>.json (readParts / writeParts)
     data/db-ind-templates.json   email wording approved or edited here (read and written)
     data/db-ind-log.json         emails sent and form submissions taken in (read)
   Making changes needs Edit access to the CMS in People & Access. With View access the page is read only.
@@ -615,13 +616,98 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     return call('GET', '/data/' + file).then(function (r) {
       if (r.status === 404) { COLL[file] = { raw: {}, docs: {}, sha: null }; return COLL[file]; }
       if (r.status !== 200) throw new Error(file + ' could not be read (' + (r.json.error || r.status) + ')');
-      var d = r.json.data || {}; COLL[file] = { raw: d, docs: d.docs || {}, sha: r.json.sha || null }; return COLL[file];
+      var d = r.json.data || {};
+      if (d.split && Array.isArray(d.split.parts)) return readParts(file, d, r.json.sha || null);
+      COLL[file] = { raw: d, docs: d.docs || {}, sha: r.json.sha || null }; return COLL[file];
     });
+  }
+  /* A collection kept in parts (CN-413, Dec 8, 2026: db-ind-cycles passed 70% of the relay's 1 MB limit). The file
+     itself is an index, {note, split: {by, parts: [names]}}; each part is data/<name>.json {note, program, year, docs}.
+     The page sees one collection (COLL[file].docs, every record); where[id] is the part a record is in. A record stays
+     in its part; a new one goes to the part for its program and the year it was submitted. Same layout as cms-data
+     .github/scripts/ind-cycles-store.js. */
+  function partFor(file, rec) {
+    rec = rec || {};
+    var prog = String(rec.program || 'other').toLowerCase().replace(/[^a-z0-9]/g, '') || 'other';
+    var y = /^\d{4}/.test(String(rec.submittedAt || '')) ? String(rec.submittedAt).slice(0, 4) : String(new Date().getUTCFullYear());
+    return file + '-' + prog + '-' + y;
+  }
+  function readParts(file, index, sha) {
+    return Promise.all(index.split.parts.map(function (n) {
+      return call('GET', '/data/' + n).then(function (r) {
+        if (r.status === 404) return { name: n, raw: null, sha: null };
+        if (r.status !== 200) throw new Error(n + ' could not be read (' + (r.json.error || r.status) + ')');
+        return { name: n, raw: r.json.data || {}, sha: r.json.sha || null };
+      });
+    })).then(function (list) {
+      var docs = {}, where = {}, parts = {};
+      list.forEach(function (p) {
+        parts[p.name] = { raw: p.raw, sha: p.sha };
+        var d = (p.raw && p.raw.docs) || {};
+        Object.keys(d).forEach(function (k) { docs[k] = d[k]; where[k] = p.name; });
+      });
+      /* a save from a page still on the old code can only have put records in the index; read them too (the job moves them into parts) */
+      Object.keys(index.docs || {}).forEach(function (k) { if (!where[k]) docs[k] = index.docs[k]; });
+      COLL[file] = { raw: index, docs: docs, sha: sha, split: true, parts: parts, where: where };
+      return COLL[file];
+    });
+  }
+  function sameDocs(a, b) {
+    a = a || {}; b = b || {}; var ka = Object.keys(a), kb = Object.keys(b);
+    if (ka.length !== kb.length) return false;
+    for (var i = 0; i < ka.length; i++) { if (!(ka[i] in b) || JSON.stringify(a[ka[i]]) !== JSON.stringify(b[ka[i]])) return false; }
+    return true;
+  }
+  /* change(docs) edits a copy of every record; only the parts that changed are saved, each with its own sha. A part
+     not yet on the index is added to the index first (an index naming a part not written yet reads as no records).
+     On a conflict everything is re-read and the change applied again; a part already saved is not saved twice. */
+  function writeParts(file, change) {
+    var done = {};
+    function put(name, content, sha) { return call('PUT', '/data/' + name, { content: content, sha: sha }); }
+    function attempt(tries) {
+      var c = COLL[file], next = JSON.parse(JSON.stringify(c.docs || {}));
+      var verdict = change(next);
+      if (verdict === false) return Promise.resolve(false);
+      var want = {};
+      Object.keys(c.parts).forEach(function (n) { want[n] = {}; });
+      Object.keys(next).forEach(function (k) { var n = c.where[k] || partFor(file, next[k]); (want[n] = want[n] || {})[k] = next[k]; });
+      var todo = Object.keys(want).filter(function (n) { return !done[n] && !sameDocs(want[n], c.parts[n] && c.parts[n].raw && c.parts[n].raw.docs); });
+      var listed = c.raw.split.parts, added = todo.filter(function (n) { return listed.indexOf(n) < 0; });
+      var chain = Promise.resolve({ status: 200 });
+      if (added.length) chain = put(file, Object.assign({}, c.raw, { split: Object.assign({}, c.raw.split, { parts: listed.concat(added).sort() }) }), c.sha).then(function (r) {
+        if (r.status === 200) { c.raw = Object.assign({}, c.raw, { split: Object.assign({}, c.raw.split, { parts: listed.concat(added).sort() }) }); c.sha = r.json.sha || c.sha; }
+        return r;
+      });
+      todo.forEach(function (n) {
+        chain = chain.then(function (r) {
+          if (r.status !== 200) return r;
+          var was = (c.parts[n] && c.parts[n].raw) || { note: 'CMSP and AMSP certification cycles, one part of ' + file + ' (CN-413).', program: n.split('-').slice(-2)[0].toUpperCase(), year: n.split('-').slice(-1)[0] };
+          var content = Object.assign({}, was, { docs: want[n] });
+          return put(n, content, c.parts[n] ? c.parts[n].sha : null).then(function (pr) {
+            if (pr.status === 200) { done[n] = true; c.parts[n] = { raw: content, sha: pr.json.sha || null }; Object.keys(want[n]).forEach(function (k) { c.where[k] = n; }); }
+            return pr;
+          });
+        });
+      });
+      return chain.then(function (r) {
+        if (r.status === 200) {
+          var docs = {};
+          Object.keys(c.parts).forEach(function (n) { var d = (c.parts[n].raw && c.parts[n].raw.docs) || {}; Object.keys(d).forEach(function (k) { docs[k] = d[k]; }); });
+          Object.keys(next).forEach(function (k) { if (!(k in docs)) docs[k] = next[k]; });
+          c.docs = docs; return true;
+        }
+        if (r.status === 409 && tries < 4) return readColl(file).then(function () { return attempt(tries + 1); });
+        if (r.status === 403) throw new Error('View only: not saved. Saving needs Edit access to the Certification Management System.');
+        throw new Error('Not saved (' + (r.json.error || r.status) + ').');
+      });
+    }
+    return attempt(0);
   }
   function readFile(file) { return call('GET', '/data/' + file).then(function (r) { if (r.status === 404) return null; if (r.status !== 200) throw new Error(file + ' could not be read (' + (r.json.error || r.status) + ')'); return r.json.data; }); }
   /* change(docs) edits a copy of the collection; on a conflict it is re-read and applied again */
   function writeColl(file, change) {
     if (TOUR.on) return Promise.reject(new Error('This is the tour’s sample. Nothing is saved while the tour runs.'));
+    if (COLL[file] && COLL[file].split) return writeParts(file, change);
     function attempt(tries) {
       var c = COLL[file] || { raw: {}, docs: {}, sha: null }, next = JSON.parse(JSON.stringify(c.docs || {}));
       var verdict = change(next);

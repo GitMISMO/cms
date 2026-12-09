@@ -395,7 +395,11 @@
     return callRetry('GET', '/data/' + fileOf(c.name)).then(function (r) {
       if (r.status === 429 || (r.status !== 200 && r.status !== 404 && window.MISMO_RELAY_LIMIT && window.MISMO_RELAY_LIMIT.paused())) { var lim = err('unavailable', 'RATE_LIMITED'); lim.limited = true; throw lim; }
       if (r.status !== 200) throw err(r.status === 403 ? 'permission_denied' : 'unavailable', r.json.error || String(r.status));
-      var d = r.json.data; c.docs = (d && d.docs) || {}; c.sha = r.json.sha || null;
+      var d = r.json.data;
+      if (d && d.split && Array.isArray(d.split.parts)) return readParts(c, d, r.json.sha || null);
+      c.docs = (d && d.docs) || {}; c.sha = r.json.sha || null; c.split = false;
+      return c;
+    }).then(function (c) {
       c.fails = 0; c.ok = true; c.readAt = Date.now(); solved('coll:' + c.name); if (!OK_ROWS.records) { OK_ROWS.records = 'Records are being read through the relay.'; drawHealth(); } return c;
     }, function (e) { throw e; }).catch(function (e) {
       if (e && e.limited && c.ok) throw e;   /* GitHub's hourly limit: a pause, not a failure; the next read after it catches up */
@@ -403,6 +407,25 @@
       if (!c.ok) problem('coll:' + c.name, collLabel(c.name), 'load');
       else if (c.fails >= 3) problem('coll:' + c.name, collLabel(c.name), 'stale');
       throw e;
+    });
+  }
+  /* A collection kept in parts (CN-413, Dec 8, 2026: ind-cycles passed 70% of the relay's 1 MB limit): its file is an
+     index {note, split: {by, parts: [names]}}, each part data/<name>.json {docs}. Read here as one collection; this page
+     only reads it (CMSP & AMSP, individual.html, saves it part by part), so a save here is refused, never half-made. */
+  function readParts(c, index, sha) {
+    return Promise.all(index.split.parts.map(function (n) {
+      return callRetry('GET', '/data/' + n).then(function (r) {
+        if (r.status === 404) return {};
+        if (r.status === 429) { var lim = err('unavailable', 'RATE_LIMITED'); lim.limited = true; throw lim; }
+        if (r.status !== 200) throw err(r.status === 403 ? 'permission_denied' : 'unavailable', r.json.error || String(r.status));
+        return (r.json.data && r.json.data.docs) || {};
+      });
+    })).then(function (list) {
+      var docs = {};
+      list.forEach(function (d) { Object.keys(d).forEach(function (k) { docs[k] = d[k]; }); });
+      Object.keys(index.docs || {}).forEach(function (k) { if (!(k in docs)) docs[k] = index.docs[k]; });
+      c.docs = docs; c.sha = sha; c.split = true;
+      return c;
     });
   }
   function load(c) { return c.loaded || (c.loaded = fetchColl(c).catch(function (e) { c.loaded = null; throw e; })); }
@@ -429,6 +452,7 @@
   function write(name, change) {
     var c = coll(name);
     function attempt(tries) {
+      if (c.split) throw err('invalid_argument', 'Not saved: ' + name + ' is kept in parts and is saved from CMSP & AMSP');
       var next = clone(c.docs) || {};
       if (change(next) === false) { notify(c); return Promise.resolve(); }   /* the page shows what is stored, not what it guessed */
       return call('PUT', '/data/' + fileOf(name), { content: { docs: next }, sha: c.sha }).then(function (r) {

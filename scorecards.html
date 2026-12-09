@@ -245,6 +245,18 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       return new TextDecoder("utf-8").decode(u);
     });
   }
+  /* the CMSP and AMSP cycles, kept in parts since CN-413 (Dec 8, 2026): data/db-ind-cycles.json lists them */
+  function indCycles() {
+    return file("data/db-ind-cycles.json").then(function (t) {
+      var ix = t ? JSON.parse(t) : {}, docs = {};
+      Object.keys(ix.docs || {}).forEach(function (k) { docs[k] = ix.docs[k]; });
+      var parts = ix.split && Array.isArray(ix.split.parts) ? ix.split.parts : [];
+      return Promise.all(parts.map(function (n) { return file("data/" + n + ".json"); })).then(function (list) {
+        list.forEach(function (pt) { var d = pt ? JSON.parse(pt).docs || {} : {}; Object.keys(d).forEach(function (k) { docs[k] = d[k]; }); });
+        return docs;
+      });
+    });
+  }
   function coll(name) { return call("GET", "/" + PROJECT + "/data/db-" + name).then(function (r) {
     if (r.status === 404) return { docs: {}, sha: null }; if (r.status !== 200) throw new Error(name + " " + r.status);
     return { docs: (r.json.data || {}).docs || {}, sha: r.json.sha || null }; }); }
@@ -272,7 +284,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   function load() {
     var R = function (p) { return call("GET", p).then(function (r) { return r.status === 200 ? (r.json.data || null) : null; }); };
     return Promise.all([
-      file("portal-data.json"), file("data/db-membership.json"), file("data/db-ind-people.json"), file("data/db-ind-cycles.json"),
+      file("portal-data.json"), file("data/db-membership.json"), file("data/db-ind-people.json"), indCycles(),
       file("data/aptify-consultant-points.csv")["catch"](function () { return null; }), file("data/db-org-edits.json")["catch"](function () { return null; }),
       file("data/db-applications.json")["catch"](function () { return null; }),
       R("/elections-hq/data/leaders"), R("/meeting-trackers/data/own-index"), R("/meeting-trackers/data/people"), R("/meeting-trackers/data/companies"),
@@ -291,7 +303,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         Object.keys(SRC.m360.terms).forEach(function (id) { (SRC.m360.terms[id] || []).forEach(function (t) { if (t && t.co) addN(t.co, id); }); }); }
       var pd = JSON.parse(g[0]); ORGS = pd.organizations || []; CERTS = pd.certifications || [];
       SRC.membership = g[1] ? (JSON.parse(g[1]).docs || {}).latest || {} : {};
-      SRC.indPeople = g[2] ? JSON.parse(g[2]).docs || {} : {}; SRC.indCycles = g[3] ? JSON.parse(g[3]).docs || {} : {};
+      SRC.indPeople = g[2] ? JSON.parse(g[2]).docs || {} : {}; SRC.indCycles = g[3] || {};
       SRC.aptify = g[4] ? parseCsv(g[4]) : null; SRC.orgEdits = g[5] ? JSON.parse(g[5]).docs || {} : {};
       var apps = g[6] ? JSON.parse(g[6]).docs || {} : {};
       SRC.leaders = g[7] ? Object.keys((g[7].doc || g[7]).docs || {}).map(function (k) { return (g[7].doc || g[7]).docs[k]; }) : null;

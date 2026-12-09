@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 8:** CMSP & AMSP records are kept in smaller files (CN-413): the applications and renewals are saved one file per program and year submitted instead of one file that had reached 70% of the save limit. Nothing looks different and every record is unchanged; a save writes only the file its record is in.
 - **Dec 8:** Company records open on Where Each Certification Stands: one card per certification, with any open renewal on the same card, saying in plain words where it stands, the anniversary (how long until or since), the next move and who it waits on, the last email and who it went to, and the money. A renewal's record and a certification's full record show the same four answers at the top. Past anniversaries read "35 days ago" (not "in -35 days"), and Also on Every Email no longer repeats a primary contact listed with commas.
 - **Dec 8:** AI Governance version 2 (the example portal): the company adds its own use cases, a Documents step after Control Areas takes several files at once (drag and drop) and tags each with its control areas and use cases, and ?start=blank opens a blank test run.
 - **Dec 8:** Sent Emails: a renewal notice can be sent again with Resend… under it: the addresses come in from the first send and can be changed (commas between them), certifications@ is copied as usual, and the row shows when the resend was asked, when it went and to whom, or why it failed.
