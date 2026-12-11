@@ -9515,7 +9515,36 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
        (resources.mismo.org/portal/<program>/?p=<code>). The box shows whether they have sent it, how far they have got
        (their saved work, data/db-portal-<row>.json, read when the record opens), their files (in SharePoint) and the
        link to copy or open. FRAME's first questionnaires came by the old form link and are described as before. */
-    var QN_PORTAL = { RON: 1, eClosing: 1, eVault: 1, Product: 1, Consultant: 1, FRAME: 1 }, qnDraft = {};
+    var QN_PORTAL = { RON: 1, eClosing: 1, eVault: 1, Product: 1, Consultant: 1, FRAME: 1, "AI Governance": 1 }, qnDraft = {};
+    /* Send Portal Access (Jonna, 11 Dec 2026: "let me know what needs to happen for me to get this out the door today
+       for those who have paid"). A paid AI Governance application waits at AwaitingReviewSelection; this moves it to
+       AwaitingArtifacts (Pending Evidence from the Company). That move is what the Stage notices job sends the
+       "Your AI Governance Portal Is Open" email on (Jonna's wording, with the company's own link), and what opens the
+       portal (company-portal.js). Nothing is sent until someone presses it. */
+    function aigSendNext(f) {
+        if (!f || f.program !== "AI Governance" || String(f.kind || "initial") === "renewal") return false;
+        if (currentState(f) !== "AwaitingReviewSelection" || fuHeld(f)) return false;
+        try { return !!(fuPayment(f).paid || tdFeeComped(f)); } catch (e) { return false; }
+    }
+    function aigSendGo(row) {
+        var f = byRow(row);
+        if (!aigSendNext(f)) return;
+        if (!canWrite) { toast("You have view-only access, so this cannot be changed.", "warn"); return; }
+        if (!window.confirm("Send " + f.org + " its AI Governance portal access?\n\n"
+            + "The company contact is emailed \u201cYour MISMO AI Governance Application Portal Is Open\u201d with their own portal link " + sendDayText() + ", with certifications@mismo.org copied. "
+            + "It moves to " + titleOfState("AwaitingArtifacts") + ".\n\nAI Governance stays paused for every other email; only this invitation goes.")) return;
+        var who = me && me.name ? me.name : "MISMO";
+        recordMove(f, "AwaitingArtifacts", null, "Portal access sent by " + who + ".");
+        toast(f.org + "\u2019s portal invitation goes " + sendDayText() + "; it moved to " + titleOfState("AwaitingArtifacts") + ".", "good");
+        try { renderTodo(); } catch (e) {}
+        try { renderPanel(); } catch (e) {}
+    }
+    document.addEventListener("click", (function(e) {
+        var b = e.target && e.target.closest ? e.target.closest("[data-aigsend]") : null;
+        if (!b) return;
+        e.preventDefault(); e.stopPropagation();
+        aigSendGo(+b.getAttribute("data-aigsend"));
+    }), true);
     var QN_SP = "/sites/MISMOeMortgageCertification/Shared Documents/";
     function qnLoadDraft(f, l) {
         var k = String(f.row);
@@ -9547,20 +9576,27 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                 "and in the Application Forms folder in SharePoint.</p>";
         } else if (w && w.savedAt) {
             body = '<p class="pc-note"><b>Working on it.</b> Last saved ' + esc(fmt(String(w.savedAt).slice(0, 10))) + (w.savedBy ? " by " + esc(w.savedBy) : "") + ". Not sent to MISMO yet.</p>";
+        } else if (aigSendNext(f)) {
+            body = '<p class="pc-note"><b>Paid and ready.</b> Their portal opens when you send portal access: they are emailed \u201cYour MISMO AI Governance Application Portal Is Open\u201d with their own link, and it moves to ' + esc(titleOfState("AwaitingArtifacts")) + ".</p>"
+                + (canWrite ? '<div class="na-acts" style="margin-top:8px"><button class="lc-btn" type="button" data-aigsend="' + f.row + '">Send Portal Access</button></div>' : "");
+        } else if (l && l.link && f.program === "AI Governance") {
+            body = '<p class="pc-note">Nothing saved yet. ' + (currentState(f) === "AwaitingReviewSelection" || PV_PREPAY.indexOf(currentState(f)) >= 0 ? "Their portal opens once they have paid and you press Send Portal Access." : "Their own link went to them in the \u201cYour MISMO AI Governance Application Portal Is Open\u201d email.") + "</p>";
         } else if (l && l.link) {
             body = '<p class="pc-note">Nothing saved yet. Their own link goes to them in the \u201cYour Certification Portal Is Ready\u201d email' + (f.program === "Product" ? " once the invoice is raised" : " once they have paid") +
                 ". Until that wording is approved on the Email Playbook, the email waits at certifications@mismo.org for your OK.</p>";
         } else {
-            body = '<p class="pc-note">' + (f.program === "Product" ? "Their portal opens at Awaiting Payment: the invoice to pay, then booking the demonstration once it is paid." : "Their portal opens once they have paid: " + (f.program === "FRAME" ? "the questionnaire, supporting documents and the practical exercise." : f.program === "Consultant" ? "key people, project examples, write-ups and references." : "the questionnaire, their documents and booking the demonstration.")) + "</p>";
+            body = '<p class="pc-note">' + (f.program === "Product" ? "Their portal opens at Awaiting Payment: the invoice to pay, then booking the demonstration once it is paid." : "Their portal opens once they have paid: " + (f.program === "FRAME" ? "the questionnaire, supporting documents and the practical exercise." : f.program === "Consultant" ? "key people, project examples, write-ups and references." : f.program === "AI Governance" ? "MISMO sends portal access, then they add their use cases, answers and documents." : "the questionnaire, their documents and booking the demonstration.")) + "</p>";
         }
         if (w) {
             var facts = [];
             if (answered) facts.push(answered + " answer" + (answered === 1 ? "" : "s"));
             if (docs.length) facts.push(docs.length + " file" + (docs.length === 1 ? "" : "s"));
             if (dr.confirmed) facts.push("details confirmed");
+            if (f.program === "AI Governance" && (dr.ucs || []).length) facts.unshift(dr.ucs.length + " use case" + (dr.ucs.length === 1 ? "" : "s"));
             if (facts.length) body += '<p class="pc-note" style="margin-top:4px">' + esc(facts.join(" \u00b7 ")) + "</p>";
             if (docs.length && l && l.folder) files = '<div class="lc-files" style="display:flex;flex-direction:column;gap:4px;margin-top:6px">' + docs.map((function(x) {
-                return '<a href="' + esc(spLink(ML_SITE, QN_SP + l.folder + "/" + x.name)) + '" target="_blank" rel="noopener" style="font-size:13px">' + esc(x.name) + "</a>"; })).join("") + "</div>";
+                if (x.uploading || (f.program === "AI Governance" && !x.file)) return "";
+                return '<a href="' + esc(spLink(ML_SITE, QN_SP + l.folder + "/" + (x.file || x.name))) + '" target="_blank" rel="noopener" style="font-size:13px">' + esc(x.file || x.name) + "</a>"; })).join("") + "</div>";
         }
         var link = l && l.link ? '<div class="na-acts" style="margin-top:8px"><button class="lc-btn" type="button" data-qnopen="' + esc(String(f.row)) + '">Open Their Portal</button><button class="lc-btn ghost" type="button" data-qncopy="' + esc(String(f.row)) + '">Copy Their Portal Link</button></div>' +
             '<p class="pc-note" style="margin-top:6px">Anyone holding this link can work in this company\u2019s portal, so send it only to them. What you change there saves to their portal too.</p>' : "";
@@ -10552,6 +10588,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     }
     function attempt(f, toState) {
         if (!f || !toState) return;
+        /* the plain move from Waiting for Portal Access sends the invitation too, so it asks the same way (11 Dec 2026) */
+        if (toState === "AwaitingArtifacts" && aigSendNext(f)) { aigSendGo(f.row); return; }
         if (!canWrite) { toast("You have view-only access, so this cannot be moved.", "warn"); return; }
         if (STATE[toState] && STATE[toState].reasonRequired) {
             var reason = window.prompt("Moving " + f.org + " to " + titleOfState(toState) + " needs a reason. It is recorded against the cycle.");
