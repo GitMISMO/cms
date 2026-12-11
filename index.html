@@ -2881,6 +2881,7 @@
 @media(max-width:1100px){.hx-tiles.five{grid-template-columns:repeat(6,minmax(0,1fr))}.hx-tiles.five .hx-tile{grid-column:span 2}.hx-tiles.five .hx-tile:nth-child(n+4){grid-column:span 3}}
 @media(max-width:600px){.hx-tiles,.hx-tiles.five{grid-template-columns:1fr 1fr}.hx-tiles.five .hx-tile,.hx-tiles.five .hx-tile:nth-child(n+4){grid-column:auto}.hx-tiles.five .hx-tile:last-child{grid-column:1 / -1}.hx{padding:22px 18px 18px}.va-ro{margin-left:0}}
 .er-money{display:block;font-size:11.5px;color:var(--ink-2);margin-top:3px}
+.er-fu{display:block;font-size:11.5px;color:var(--ink-3,var(--ink-2));margin-top:2px}
 .er.coming{border-left:4px solid var(--sky)}
 :root[data-theme="dark"] .pv-tag.cal,:root[data-theme="dark"] .mv-go,:root[data-theme="dark"] .ag-when{color:var(--sky)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pv-tag.cal,:root:not([data-theme="light"]) .mv-go,:root:not([data-theme="light"]) .ag-when{color:var(--sky)}}
@@ -8689,7 +8690,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             var f = x.f;
             return '<button type="button" class="rv-row" data-pkrow="' + f.row + '" title="Open the record" style="--k:' + (x.invoiced ? "#f08579" : "#e0a83c") + '">' + cmono(f.org)
                 + '<span class="rv-w"><b>' + esc(f.org) + "</b><small>" + esc(pkProg(f.program)) + (f.product ? " · " + esc(f.product) : "") + (f.kind === "renewal" ? " · Renewal" : "") + "</small></span>"
-                + '<span class="rv-s">' + esc(pendingLabel(x.st)) + "<br>" + esc(moneyLine(f)) + "</span>"
+                + '<span class="rv-s">' + esc(pendingLabel(x.st)) + "<br>" + esc(moneyLine(f)) + '<br><small style="color:var(--ink-3)">' + esc(lastFollowUpLine(f)) + "</small></span>"
                 + '<span class="rv-a">' + (x.amount != null ? money0(x.amount) : "—") + (x.estimate && x.amount != null ? '<br><small style="font-weight:400;color:var(--ink-3)">fee, not invoiced</small>' : "") + "</span>"
                 + '<span class="rv-d">' + (x.age != null ? x.age + " day" + (x.age === 1 ? "" : "s") : "—") + "</span></button>";
         })).join("");
@@ -9375,6 +9376,25 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
        certification on the company record, and the same four answers at the top of a renewal's record: where it stands,
        who has the next move, the last email and who it went to, and the money. */
     function relDays(n) { return n == null ? "" : n === 0 ? "today" : n > 0 ? "in " + n + (n === 1 ? " day" : " days") : -n + (n === -1 ? " day ago" : " days ago"); }
+    /* When the company was last followed up (Jonna, 11 Dec 2026: "these should state and you can easily see when they were
+       last followed up on"): the newest email that reached them for this certification (invoice, reminders, stage emails,
+       from the stage-notice log) or a follow-up note recorded on it. */
+    var FU_WHAT = { "company-payment-reminder": "Payment reminder", "company-agreement-reminder": "Agreement reminder", "company-booking-reminder": "Booking reminder",
+        "application-invoice": "Invoice emailed", "portal-invite-aigov": "Portal invitation" };
+    function lastFollowUp(f) {
+        var best = null, row = String(f && f.row);
+        ((typeof tdCoSent !== "undefined" && tdCoSent[row]) || []).forEach((function(x) {
+            if (x && x.at && (!best || x.at > best.at)) best = { at: x.at, what: FU_WHAT[x.t] || (x.state ? titleOfState(x.state) + " email" : String(x.t || "Email").replace(/-/g, " ")) }; }));
+        var d = (typeof followUpDocs !== "undefined" && followUpDocs[row]) || null;
+        if (d && d.at && d.active && (!best || String(d.at) > best.at)) best = { at: String(d.at), what: "Note" + (d.by ? " by " + d.by : "") + (d.reason ? ": " + d.reason : "") };
+        return best;
+    }
+    function lastFollowUpLine(f) {
+        var l = lastFollowUp(f);
+        if (!l) return "No follow-up yet";
+        var n = daysBetween(l.at.slice(0, 10), fuToday());
+        return "Last follow-up " + fmt(l.at.slice(0, 10)) + (n != null ? " (" + (n === 0 ? "today" : n === 1 ? "yesterday" : n + " days ago") + ")" : "") + " · " + l.what;
+    }
     function lastEmailFor(c, f) {
         var out = [], k = c ? certKey(c) : null;
         if (k) (noticeLog || []).forEach((function(x) { if (x && x.key === k && x.sentAt) out.push({ at: String(x.sentAt), what: x.subject || "Renewal notice", to: coAddrs(x.heldBack ? x.wouldHaveGoneTo : x.sentTo), held: !!x.heldBack }); }));
@@ -11834,7 +11854,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                 return '<button class="tq-row er" type="button" data-pkrow="' + f.row + '">' + cmono(f.org)
                     + '<span class="er-id"><b>' + esc(f.org) + "</b><i>" + esc(f.product || f.program) + "</i></span>"
                     + '<span class="er-pg"><span class="tag">' + esc(f.program) + '</span><span class="tag soft">' + esc(kindLabel(f)) + "</span>"
-                    + (r.money ? '<i class="rn-money">' + esc(r.money) + "</i>" : "") + "</span>"
+                    + (r.money ? '<i class="rn-money">' + esc(r.money) + "</i>" : "") + (r.who === "company" ? '<i class="rn-money">' + esc(lastFollowUpLine(r.f)) + "</i>" : "") + "</span>"
                     + '<span class="er-jr">' + cjBar(f) + "<i>" + esc(CJ[at].t) + " \u00b7 " + esc(r.where) + "</i></span>"
                     + '<span class="er-st' + (late ? " late" : "") + '"><b>' + esc(RN_WHO_SAY[r.who]) + "</b><i>" + esc((tqDaysTxt(r.days) ? tqDaysTxt(r.days) + " at this step" : "")
                     + (r.anniv ? (r.days != null ? " \u00b7 " : "") + "anniversary " + fmt(r.anniv) : "")) + "</i></span>"
@@ -14879,7 +14899,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             + '<span class="er-jr">' + pvBar(f) + "<i>" + esc(PV_JOURNEY[pvStop(f)].t) + " · " + esc(stateLabelOf(f, st)) + "</i></span>"
             + '<span class="er-st' + (mine ? " you" : scriptOutstanding(f) ? " bad" : "") + '"><b>' + esc(mine ? (TQ_NEXT[st] || "Your move") : scriptOutstanding(f) ? "Waiting on MISMO: certification script" : pendingLabel(f)) + "</b>"
             + "<i>" + (d ? esc(fmt(d)) + " · " + esc(pvWhen(pvUntil(d))) : f.age != null ? esc(f.age) + " days at this step" : "") + "</i>"
-            + '<span class="er-money">' + esc(moneyLine(f)) + "</span></span>"
+            + '<span class="er-money">' + esc(moneyLine(f)) + "</span>" + (mine ? "" : '<span class="er-fu">' + esc(lastFollowUpLine(f)) + "</span>") + "</span>"
             + '<span class="er-go">›</span></button>';
     }
     function pvRender(B) {

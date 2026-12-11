@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 11:** Engagement lists (All Portals and the Assessor Portal views) say when each company was last followed up, and how: the newest email that reached them (invoice, reminder, stage email) or a follow-up note, or "No follow-up yet".
 - **Dec 11:** An invoice unpaid 30 days after it was sent comes to Follow Up: Unpaid Invoice on the Action Queue with Send a Payment Reminder (Awaiting Payment never counted as gone quiet before); after a reminder it rests a week.
 - **Dec 11:** A comped fee reads "Fee waived on <date> by <who>" in a record's Money, not "Not invoiced yet".
 - **Dec 11:** AI Governance: once a first application is paid (ticked Paid here, or recorded from MISMO Money), it goes straight to Pending Evidence from the Company and its portal invitation is sent by itself; Send Portal Access stays for one already waiting. Pending Evidence from the Company counts as waiting on the company, not MISMO or the assessor.
