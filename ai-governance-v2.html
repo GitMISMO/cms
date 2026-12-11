@@ -223,6 +223,7 @@ else (RS.requireSignIn ? RS.requireSignIn({ toolName: "AI Governance Submission 
   var subs = res[0].docs, keys = Object.keys(subs), rates = res[1].docs;
   var asq = FIRM && /[?&]as=/.test(location.search) ? "&as=" + FIRM.slice(3) : "";
   if (!ROW && keys.length === 1) ROW = keys[0];
+  if (ROW && !subs[ROW] && !FIRM){ fail("Nothing to show yet: this company has not saved anything in its AI Governance portal."); return; }
   if (!ROW || !subs[ROW]){ fail(keys.length ? "Choose a submission: " + keys.map(function(k){ return '<a href="?row=' + k + asq + '">' + subs[k].prod.org + "</a>"; }).join(", ") : (FIRM ? "MISMO has not shared a version 2 submission with " + FIRMS[FIRM] + " yet." : "No version 2 submissions are on file yet.")); return; }
   var st = JSON.parse(JSON.stringify(subs[ROW])), r = rates[ROW] || {};
   st.rate = r.rate || {}; st.signoff = r.signoff || {}; st.prodReview = r.prodReview || null; st.outcome = r.outcome || null; st.__had = JSON.parse(JSON.stringify(st.signoff));
