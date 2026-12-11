@@ -6096,7 +6096,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         "FRAME|AwaitingReviewSelection": { label: "Completing Their Submission", pending: "Waiting for Their Submission", next: "Complete the portal and send it to MISMO" },
         "AI Governance|AwaitingReviewSelection": { label: "Paid, Waiting for Portal Access", pending: "Waiting for Portal Access", next: "Send portal access once it is approved", waiting: "MISMO" },
         /* portal access sent (11 Dec 2026): the company is answering and adding its documents in its own portal */
-        "AI Governance|AwaitingArtifacts": { label: "Pending Evidence from the Company", pending: "Waiting for Their Submission", next: "Complete the portal and send it to MISMO" }
+        "AI Governance|AwaitingArtifacts": { label: "Pending Evidence from the Company", pending: "Waiting for Their Submission", next: "Complete the portal and send it to MISMO", waiting: "Company" }
     };
     function progStage(f, st) { return f ? PROG_STAGE[String(f.program) + "|" + (st || currentState(f))] || null : null; }
     /* Who has the move. A program's own wording can say so (AI Governance waiting for portal access is with MISMO, not the
@@ -9138,13 +9138,14 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             if (prog && prog.demo === true && STATE.AwaitingDemoSelection) {
                 recordMove(f, "AwaitingDemoSelection", null, "Paid" + (body.orderId ? ", Aptify order " + body.orderId : "") + ", so it moved on to picking the demo date");
                 movedOn = true;
-            } else if (f.program === "AI Governance" && STATE.AwaitingReviewSelection) {
-                /* AI Governance (Jonna, 8 Dec 2026): once paid it waits for Jonathan to open its portal */
-                recordMove(f, "AwaitingReviewSelection", null, "Paid" + (body.orderId ? ", Aptify order " + body.orderId : "") + ", so it is waiting for portal access");
+            } else if (f.program === "AI Governance" && String(f.kind || "initial") !== "renewal" && STATE.AwaitingArtifacts) {
+                /* AI Governance (Jonna, 11 Dec 2026, "yes" to sending the portal invitation by itself once they pay): paid, it goes
+                   straight to Pending Evidence from the Company, which opens its portal and sends the invitation (Stage notices) */
+                recordMove(f, "AwaitingArtifacts", null, "Paid" + (body.orderId ? ", Aptify order " + body.orderId : "") + ", so its portal opened and the invitation went");
                 movedOn = "portal";
             }
         }
-        toast(what.charAt(0).toUpperCase() + what.slice(1) + (movedOn === "portal" ? ", and " + f.org + " is now waiting for AI Governance portal access." : movedOn ? ", and " + f.org + " moved on to Awaiting Demo Selection." : "."));
+        toast(what.charAt(0).toUpperCase() + what.slice(1) + (movedOn === "portal" ? ", and " + f.org + "’s AI Governance portal invitation goes " + sendDayText() + "." : movedOn ? ", and " + f.org + " moved on to Awaiting Demo Selection." : "."));
         renderAll();
     }
     function feeLine(f) {
