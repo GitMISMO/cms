@@ -70,6 +70,9 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
      data/db-aigov2-submissions.json  the submission in version 2's shape, one doc per cycle row (read only here)
      data/db-aigov2-ratings.json      the assessor's area decisions, use-case confirmations, product review and outcome
      data/db-aigov-file-<row>-<doc>   the files, shared with version 1
+     data/db-portal-<row>.json        (Dec 11, 2026) the company's own work in its live portal (/portal/ai-governance-v2/?p=),
+                                      read when the row has no loaded submission; its files open from the company's
+                                      SharePoint folder (data/db-questionnaire-links.json gives the folder)
    An assessor firm (Assessor Portal key as-falcon, as-actualize or as-vianteye) never gets the cms key. Its person
    opens this page with the firm's own key and reads only the version 2 submissions MISMO has shared with that firm
    (sharedWith on the submission), which the cms-data job aigov-firms.js copies to engagements/aigov2/ in the firm's
@@ -176,6 +179,18 @@ function loadDoc(docId){
     return Promise.all(names.map(function(nm){ return readColl(nm); })).then(function(cs){ return Object.assign({}, f, { data: cs.map(function(x){ return (x.docs.part || {}).data || ""; }).join("") }); });
   });
 }
+/* the company's live portal (Dec 11, 2026) */
+var PORTAL = null, SP_SITE = "https://mortgagebankersassociation.sharepoint.com", SP_LIB = "/sites/MISMOeMortgageCertification/Shared Documents/";
+function spLink(path){ var u = SP_SITE + (SP_LIB + path).split("/").map(function(seg){ return encodeURIComponent(seg); }).join("/"); return /\.(docx?|xlsx?|pptx?)$/i.test(path) ? u + "?web=1" : u; }
+function portalDraft(row){
+  var name = "db-portal-" + String(row).replace(/^-/, "m");
+  return Promise.all([call("GET", "/data/" + name), readColl("db-questionnaire-links").catch(function(){ return { docs: {} }; })]).then(function(r){
+    var w = r[0].status === 200 ? (r[0].json.data || {}) : null, l = (r[1].docs || {})[String(row)] || null;
+    if (!w || !w.draft || w.draft.v !== 1) return null;
+    var d = JSON.parse(JSON.stringify(w.draft)); d.ucs = d.ucs || []; d.docs = (d.docs || []).filter(function(x){ return x.file; }); d.prod = d.prod || {};
+    return { draft: d, savedAt: w.savedAt || null, submittedAt: w.submittedAt || null, folder: (l && l.folder) || "" };
+  }, function(){ return null; });
+}
 function openDoc(docId){ if (window.DocView) window.DocView.open(docId); }
 function fail(msg){ $("main").innerHTML = '<section class="panel"><div class="pb"><h2>' + msg + '</h2><p><a href="">Try again</a></p></div></section>'; }
 ROW = (location.search.match(/[?&]row=(-?\d+)/) || [])[1] || null;
@@ -197,9 +212,15 @@ else (RS.requireSignIn ? RS.requireSignIn({ toolName: "AI Governance Submission 
     readColl("db-aigov-received").catch(function(){ return { docs: {} }; })]);
 }).then(function(res){
   if (!res) return;
-  var subs = res[0].docs, keys = Object.keys(subs), rates = res[1].docs;
+  var subs = res[0].docs, rates = res[1].docs;
   /* The firm's own saves that have not been carried back yet: the newer of each decision wins. */
   Object.keys(res[2].docs || {}).forEach(function(rw){ rates[rw] = lay(rates[rw] || { row: +rw, rate: {}, signoff: {} }, res[2].docs[rw] || {}); });
+  var asq = FIRM && /[?&]as=/.test(location.search) ? "&as=" + FIRM.slice(3) : "";
+  if (!FIRM && ROW && !subs[ROW]) return portalDraft(ROW).then(function(p){ if (p) { subs[ROW] = p.draft; PORTAL = p; } return res; });
+  return res;
+}).then(function(res){
+  if (!res) return;
+  var subs = res[0].docs, keys = Object.keys(subs), rates = res[1].docs;
   var asq = FIRM && /[?&]as=/.test(location.search) ? "&as=" + FIRM.slice(3) : "";
   if (!ROW && keys.length === 1) ROW = keys[0];
   if (!ROW || !subs[ROW]){ fail(keys.length ? "Choose a submission: " + keys.map(function(k){ return '<a href="?row=' + k + asq + '">' + subs[k].prod.org + "</a>"; }).join(", ") : (FIRM ? "MISMO has not shared a version 2 submission with " + FIRMS[FIRM] + " yet." : "No version 2 submissions are on file yet.")); return; }
@@ -211,7 +232,9 @@ else (RS.requireSignIn ? RS.requireSignIn({ toolName: "AI Governance Submission 
   if (window.DocView) window.DocView.init({ load: loadDoc, docs: function(){ return (st.docs || []).map(function(d){ return { id: d.id, name: d.name, aka: d.aka, received: d.received !== false, stored: !!KEPT[d.id] }; }); } });
   document.title = st.prod.org + " · AI Governance Submission (Version 2)";
   $("bandnote").textContent = (st.runThrough ? st.runThrough + " " : "") + bandText();
-  window.AIG2.start(st, { mode: "live", me: me, readOnly: true, readOnlyAssessor: !canWrite, save: save, openDoc: openDoc });
+  if (PORTAL) $("bandnote").textContent = "From " + st.prod.org + "\u2019s own portal" + (PORTAL.submittedAt ? ", sent to MISMO " + new Date(PORTAL.submittedAt).toLocaleDateString() : PORTAL.savedAt ? ", not sent to MISMO yet (last saved " + new Date(PORTAL.savedAt).toLocaleDateString() + ")" : "") + ". " + bandText();
+  window.AIG2.start(st, { mode: "live", me: me, readOnly: true, readOnlyAssessor: !canWrite, save: save, openDoc: openDoc,
+    openFile: PORTAL ? function(name){ window.open(spLink(PORTAL.folder + "/" + name), "_blank", "noopener"); } : null });
 }).catch(function(e){ if (e && (e.code === "NO_ACCESS" || e.code === "SIGNED_OUT")) return; fail("The submission could not be loaded. " + String((e && e.message) || e)); });
 })();
 </script>
