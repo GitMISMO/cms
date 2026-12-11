@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 11:** Engagements by Certification: In the Portal or Being Assessed now comes before Waiting on Documents or Payment, and FRAME is broken down the same way as AI Governance (Paid, Waiting on MISMO; In the Portal or Being Assessed; Waiting on Documents or Payment).
 - **Dec 11:** Engagement lists (All Portals and the Assessor Portal views) say when each company was last followed up, and how: the newest email that reached them (invoice, reminder, stage email) or a follow-up note, or "No follow-up yet".
 - **Dec 11:** An invoice unpaid 30 days after it was sent comes to Follow Up: Unpaid Invoice on the Action Queue with Send a Payment Reminder (Awaiting Payment never counted as gone quiet before); after a reminder it rests a week.
 - **Dec 11:** A comped fee reads "Fee waived on <date> by <who>" in a record's Money, not "Not invoiced yet".

@@ -15001,13 +15001,22 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         progs.forEach((function(p) {
             var rows = by[p];
             out += '<div class="pv-cert"><h3 class="pv-cert-h">' + esc(p) + " <span>" + rows.length + "</span></h3>";
+            /* In the Portal or Being Assessed comes before Waiting on Documents or Payment, and FRAME is broken down the same
+               way (Jonna, 11 Dec 2026) */
             if (p === "AI Governance") {
                 var pend = rows.filter(aigPortalPending);
                 var pre = rows.filter((function(f) { return !aigPortalPending(f) && (PV_PREPAY.indexOf(currentState(f)) >= 0 || currentState(f) === "AwaitingReviewSelection"); }));
                 var rest = rows.filter((function(f) { return pend.indexOf(f) < 0 && pre.indexOf(f) < 0; }));
-                out += grp("you", "Pending Portal Access", "Paid and ready. Waiting for Jonathan to open their AI Governance portal.", pend)
-                    + grp("coming", "Waiting on Documents or Payment", "Still applying: the agreement, the application or the payment is outstanding.", pre)
-                    + grp("queue", "In the Portal or Being Assessed", "Portal open, or with the assessor.", rest);
+                out += grp("you", "Pending Portal Access", "Paid and ready. Waiting for MISMO to send portal access.", pend)
+                    + grp("queue", "In the Portal or Being Assessed", "Portal open, or with the assessor.", rest)
+                    + grp("coming", "Waiting on Documents or Payment", "Still applying: the agreement, the application or the payment is outstanding.", pre);
+            } else if (p === "FRAME") {
+                var fPend = rows.filter((function(f) { try { return !!tdPaidNext(f); } catch (e) { return false; } }));
+                var fPre = rows.filter((function(f) { return fPend.indexOf(f) < 0 && PV_PREPAY.indexOf(currentState(f)) >= 0; }));
+                var fRest = rows.filter((function(f) { return fPend.indexOf(f) < 0 && fPre.indexOf(f) < 0; }));
+                out += grp("you", "Paid, Waiting on MISMO", "Paid and ready. Send them their questionnaire.", fPend)
+                    + grp("queue", "In the Portal or Being Assessed", "Portal open, or with the assessor.", fRest)
+                    + grp("coming", "Waiting on Documents or Payment", "Still applying: the agreement, the application or the payment is outstanding.", fPre);
             } else out += grp("queue", "Open", "Where each one stands.", rows);
             out += "</div>";
         }));
