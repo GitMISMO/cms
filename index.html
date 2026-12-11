@@ -14980,6 +14980,9 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         if (st !== "AwaitingReviewSelection" && st !== "AwaitingPayment") return false;
         try { return !!fuPayment(f).paid; } catch (e) { return false; }
     }
+    /* In the Portal only (Jonna, 11 Dec 2026: "can this just be in the portal, the ones being assessed are being reflected above
+       this section"): the company still has its portal to finish; anything past that is in the lists above */
+    function pvInPortal(f) { var st = currentState(f); return st === "AwaitingArtifacts" || (f.program === "FRAME" && st === "AwaitingReviewSelection"); }
     function pvByCert(shown) {
         var list = shown.slice(), seen = {};
         list.forEach((function(f) { seen[f.row] = 1; }));
@@ -15008,14 +15011,14 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                 var pre = rows.filter((function(f) { return !aigPortalPending(f) && (PV_PREPAY.indexOf(currentState(f)) >= 0 || currentState(f) === "AwaitingReviewSelection"); }));
                 var rest = rows.filter((function(f) { return pend.indexOf(f) < 0 && pre.indexOf(f) < 0; }));
                 out += grp("you", "Pending Portal Access", "Paid and ready. Waiting for MISMO to send portal access.", pend)
-                    + grp("queue", "In the Portal or Being Assessed", "Portal open, or with the assessor.", rest)
+                    + grp("queue", "In the Portal", "Portal open: the company is answering and adding its documents.", rest.filter(pvInPortal))
                     + grp("coming", "Waiting on Documents or Payment", "Still applying: the agreement, the application or the payment is outstanding.", pre);
             } else if (p === "FRAME") {
                 var fPend = rows.filter((function(f) { try { return !!tdPaidNext(f); } catch (e) { return false; } }));
                 var fPre = rows.filter((function(f) { return fPend.indexOf(f) < 0 && PV_PREPAY.indexOf(currentState(f)) >= 0; }));
                 var fRest = rows.filter((function(f) { return fPend.indexOf(f) < 0 && fPre.indexOf(f) < 0; }));
                 out += grp("you", "Paid, Waiting on MISMO", "Paid and ready. Send them their questionnaire.", fPend)
-                    + grp("queue", "In the Portal or Being Assessed", "Portal open, or with the assessor.", fRest)
+                    + grp("queue", "In the Portal", "Portal open: the company is answering and adding its documents.", fRest.filter(pvInPortal))
                     + grp("coming", "Waiting on Documents or Payment", "Still applying: the agreement, the application or the payment is outstanding.", fPre);
             } else out += grp("queue", "Open", "Where each one stands.", rows);
             out += "</div>";
