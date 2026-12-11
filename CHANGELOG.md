@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 11:** A comped fee reads "Fee waived on <date> by <who>" in a record's Money, not "Not invoiced yet".
 - **Dec 11:** AI Governance: once a first application is paid (ticked Paid here, or recorded from MISMO Money), it goes straight to Pending Evidence from the Company and its portal invitation is sent by itself; Send Portal Access stays for one already waiting. Pending Evidence from the Company counts as waiting on the company, not MISMO or the assessor.
 - **Dec 11:** Send a Payment Reminder is on the record itself (Overview, Move It Along) for anything invoiced and waiting on payment, without moving it to Follow Up first. It goes as before: the invoice contact, the invoice PDF attached, certifications@ copied; paused programs included.
 - **Dec 11:** Comp the Fee also works on an AI Governance application already waiting for portal access with no payment on record: it records the waiver, leaves it where it is, and Send Portal Access then shows.

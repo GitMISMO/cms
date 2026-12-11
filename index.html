@@ -6118,6 +6118,9 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         if (ap && i) i = Object.assign({}, i, { paid: !!fp0 || !!i.paid || ap.balance <= 0.005, amount: i.amount != null ? i.amount : ap.total, invoicedOn: i.invoicedOn || ap.orderDate });
         if (fp0 && i && !i.paid) i = Object.assign({}, i, { paid: true });
         if (fp0 && i && !i.paidOn) i = Object.assign({}, i, { paidOn: fp0.lastPaidOn || fp0.firstPaidOn || fp0.paidOn || null });
+        /* a comped fee says so (Jonna, 11 Dec 2026: "friday harbor should say fee waived not 'not invoiced'") */
+        var fc = typeof tdFeeComped === "function" ? tdFeeComped(f) : null;
+        if (fc && !(i && i.paid)) return "Fee waived" + (fc.at ? " on " + fmt(String(fc.at).slice(0, 10)) : "") + (fc.by ? " by " + fc.by : "");
         if (i && i.amount != null) return (i.paid ? "Paid " + money0(i.amount) + (i.paidOn ? " on " + fmt(i.paidOn) : "") : "Invoiced " + money0(i.amount) + (i.invoicedOn ? " on " + fmt(i.invoicedOn) : "") + ", not paid yet");
         if (i && i.orderId) return i.paid ? "Paid (order " + i.orderId + ")" : "Invoiced (order " + i.orderId + "), not paid yet";
         try { exp = expectedFor({ program: f.program, kind: f.kind || "initial", size: f.size || null, org: f.org }); } catch (e) {}
