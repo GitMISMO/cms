@@ -7062,6 +7062,14 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         if (ce) return ce;
         if (an && an.at) { var nd0 = Math.floor((Date.now() - new Date(an.at).getTime()) / 864e5); if (days == null || nd0 < days) days = nd0; }
         if (fuAutoChasing(f)) return null;
+        /* An unpaid invoice is the company's to pay (Jonna, 11 Dec 2026: "is this one in the follow up flow now?" - Stellar,
+           62 days unpaid, was not): Awaiting Payment reads "MISMO + Company", so it never went quiet. Invoiced and unpaid for
+           30 days, it comes to Follow Up: Unpaid Invoice, with Send a Payment Reminder; after a reminder it rests a week. */
+        if (st === "AwaitingPayment" && !tdFeeComped(f) && !invHoldOf(f) && !fuPayment(f).paid) {
+            var inv0 = invoiceOf(f), ds0 = inv0 && inv0.invoicedOn ? daysBetween(inv0.invoicedOn, fuToday()) : days;
+            if (inv0 && (inv0.orderId || inv0.amount != null) && ds0 != null && ds0 >= FU_STALE_DAYS)
+                return { kind: "auto", reason: "Invoice not paid " + ds0 + " days after it was sent", nextOn: null, days: ds0 };
+        }
         if (/company/i.test(w) && !/mismo/i.test(w) && days != null && days >= FU_STALE_DAYS)
             return { kind: "auto", reason: "No movement from the company in " + days + " days", nextOn: null, days: days };
         return null;
