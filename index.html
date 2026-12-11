@@ -5480,6 +5480,30 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         var ac = ((apps[f.row] || {}).contacts || []).filter((function(x) { return x && x.email; }))[0];
         return ac ? { name: ac.name || "", email: ac.email } : { name: "", email: "" };
     }
+    /* Send a Payment Reminder on the record itself (Jonna, 11 Dec 2026: "how do i send follow ups for payments for AI Governance
+       certifications that are waiting on that?"): it used to show only once the record was moved to Follow Up. Any program
+       invoiced and waiting on payment; it goes the same way as from the Action Queue, invoice PDF attached, paused programs included. */
+    function recPayRemHTML(f) {
+        if (!f || !canWrite || currentState(f) !== "AwaitingPayment" || fuHeld(f) || invHoldOf(f) || tdFeeComped(f)) return "";
+        var pm = fuPayment(f), inv = invoiceOf(f);
+        if ((pm && pm.paid) || !inv || !(inv.orderId || inv.amount != null)) return "";
+        var rm = tdRemOf(f, "payment");
+        return '<div class="pc-note" style="margin:0 0 10px"><b>Invoiced and not paid yet.</b> ' + (rm ? esc(rm.text) + ". " : "")
+            + "A payment reminder goes to their invoice contact with the invoice attached, certifications@mismo.org copied."
+            + '<div class="na-acts" style="margin-top:8px"><button class="lc-btn" type="button" data-recremind="' + f.row + '"' + (rm && !rm.again ? " disabled" : "") + ">"
+            + (rm && rm.again ? "Send Another Payment Reminder" : "Send a Payment Reminder") + '</button><input type="file" accept="application/pdf,.pdf" hidden data-tdremfile="' + f.row + '"></div></div>';
+    }
+    document.addEventListener("click", (function(e) {
+        var b = e.target && e.target.closest ? e.target.closest("[data-recremind]") : null;
+        if (!b || b.disabled) return;
+        e.preventDefault();
+        tdRemind(+b.getAttribute("data-recremind"), "payment");
+    }));
+    document.addEventListener("change", (function(e) {
+        var t = e.target;
+        if (!t || !t.hasAttribute || !t.hasAttribute("data-tdremfile") || !t.closest || !t.closest("#d-body")) return;
+        tdRemTakeFile(+t.getAttribute("data-tdremfile"), t.files && t.files[0]); t.value = "";
+    }));
     function tdRemind(row, kind) {
         var f = byRow(row);
         if (!f || !TD_REM[kind]) return;
@@ -9237,7 +9261,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                 + (pe ? (fc ? " " : "") + "<b>Portal opened early</b> by " + esc(pe.by || "MISMO") + " on " + esc(fmt(String(pe.at).slice(0, 10))) + "; the application carries on as usual." : "") + "</div>" : "")
             + (early || comp ? '<div class="pc-note" style="margin:0 0 10px"><b>Not paid yet.</b> ' + (early ? "Start Before Payment opens their portal now so they can start the questionnaire; the application, agreement and payment carry on as usual. " : "") + "Comp the Fee counts it as paid with no invoice, and it " + (comp && comp.to === currentState(f) ? "is then ready for Send Portal Access." : "moves on now, just as a payment would.")
             + '<div class="na-acts" style="margin-top:8px">' + (early ? '<button class="lc-btn" type="button" data-tdearly="' + f.row + '">' + esc(early.label) + "</button>" : "") + (comp ? '<button class="lc-btn ghost" type="button" data-tdcomp="' + f.row + '">Comp the Fee</button>' : "") + "</div></div>" : "");
-        var moveHtml = '<div class="dcard"><div class="dcard-h"><b>Move It Along</b><span>Pick what happened. Anything that needs a reason asks for one.</span></div>' + cycleHoldNote(f) + aigovLinkHTML(f) + (invHoldOf(f) ? invHoldHTML(f).replace('margin:12px 0 0', 'margin:0 0 10px') : "") + earlyHtml + (opts ? '<div class="mvs">' + opts + "</div>" : '<div class="pc-note">This is a closed state. Nothing follows it.</div>') + "</div>";
+        var moveHtml = '<div class="dcard"><div class="dcard-h"><b>Move It Along</b><span>Pick what happened. Anything that needs a reason asks for one.</span></div>' + cycleHoldNote(f) + recPayRemHTML(f) + aigovLinkHTML(f) + (invHoldOf(f) ? invHoldHTML(f).replace('margin:12px 0 0', 'margin:0 0 10px') : "") + earlyHtml + (opts ? '<div class="mvs">' + opts + "</div>" : '<div class="pc-note">This is a closed state. Nothing follows it.</div>') + "</div>";
         var whoHtml = '<div class="dcard"><div class="dcard-h"><b>Assessor and Notes</b></div>' + '<div class="pc-lab" style="margin-top:0">Assessor</div>' + '<select class="pc-input" data-assessor="' + f.row + '">' + '<option value="">Unassigned</option>' + ASSESSORS.map((function(a) {
             return "<option" + (a === assessorNow ? " selected" : "") + ">" + esc(a) + "</option>";
         })).join("") + "</select>" + '<div class="pc-lab" style="margin-top:12px;">Note</div>' + '<textarea class="pc-input" rows="2" data-note="' + f.row + '" placeholder="What happened, in your words">' + esc(moves[f.row] && moves[f.row].note || "") + "</textarea></div>";
