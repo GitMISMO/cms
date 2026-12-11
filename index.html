@@ -6059,7 +6059,9 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
        paid and waiting for access to the AI Governance portal. Other programs keep the general wording. */
     var PROG_STAGE = {
         "FRAME|AwaitingReviewSelection": { label: "Completing Their Submission", pending: "Waiting for Their Submission", next: "Complete the portal and send it to MISMO" },
-        "AI Governance|AwaitingReviewSelection": { label: "Paid, Waiting for Portal Access", pending: "Waiting for Portal Access", next: "Send portal access once it is approved", waiting: "MISMO" }
+        "AI Governance|AwaitingReviewSelection": { label: "Paid, Waiting for Portal Access", pending: "Waiting for Portal Access", next: "Send portal access once it is approved", waiting: "MISMO" },
+        /* portal access sent (11 Dec 2026): the company is answering and adding its documents in its own portal */
+        "AI Governance|AwaitingArtifacts": { label: "Pending Evidence from the Company", pending: "Waiting for Their Submission", next: "Complete the portal and send it to MISMO" }
     };
     function progStage(f, st) { return f ? PROG_STAGE[String(f.program) + "|" + (st || currentState(f))] || null : null; }
     /* Who has the move. A program's own wording can say so (AI Governance waiting for portal access is with MISMO, not the
@@ -9532,10 +9534,10 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         if (!canWrite) { toast("You have view-only access, so this cannot be changed.", "warn"); return; }
         if (!window.confirm("Send " + f.org + " its AI Governance portal access?\n\n"
             + "The company contact is emailed \u201cYour MISMO AI Governance Application Portal Is Open\u201d with their own portal link " + sendDayText() + ", with certifications@mismo.org copied. "
-            + "It moves to " + titleOfState("AwaitingArtifacts") + ".\n\nAI Governance stays paused for every other email; only this invitation goes.")) return;
+            + "It moves to " + stateLabelOf(f, "AwaitingArtifacts") + ".\n\nAI Governance stays paused for every other email; only this invitation goes.")) return;
         var who = me && me.name ? me.name : "MISMO";
         recordMove(f, "AwaitingArtifacts", null, "Portal access sent by " + who + ".");
-        toast(f.org + "\u2019s portal invitation goes " + sendDayText() + "; it moved to " + titleOfState("AwaitingArtifacts") + ".", "good");
+        toast(f.org + "\u2019s portal invitation goes " + sendDayText() + "; it moved to " + stateLabelOf(f, "AwaitingArtifacts") + ".", "good");
         try { renderTodo(); } catch (e) {}
         try { renderPanel(); } catch (e) {}
     }
@@ -9577,7 +9579,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         } else if (w && w.savedAt) {
             body = '<p class="pc-note"><b>Working on it.</b> Last saved ' + esc(fmt(String(w.savedAt).slice(0, 10))) + (w.savedBy ? " by " + esc(w.savedBy) : "") + ". Not sent to MISMO yet.</p>";
         } else if (aigSendNext(f)) {
-            body = '<p class="pc-note"><b>Paid and ready.</b> Their portal opens when you send portal access: they are emailed \u201cYour MISMO AI Governance Application Portal Is Open\u201d with their own link, and it moves to ' + esc(titleOfState("AwaitingArtifacts")) + ".</p>"
+            body = '<p class="pc-note"><b>Paid and ready.</b> Their portal opens when you send portal access: they are emailed \u201cYour MISMO AI Governance Application Portal Is Open\u201d with their own link, and it moves to ' + esc(stateLabelOf(f, "AwaitingArtifacts")) + ".</p>"
                 + (canWrite ? '<div class="na-acts" style="margin-top:8px"><button class="lc-btn" type="button" data-aigsend="' + f.row + '">Send Portal Access</button></div>' : "");
         } else if (l && l.link && f.program === "AI Governance") {
             body = '<p class="pc-note">Nothing saved yet. ' + (currentState(f) === "AwaitingReviewSelection" || PV_PREPAY.indexOf(currentState(f)) >= 0 ? "Their portal opens once they have paid and you press Send Portal Access." : "Their own link went to them in the \u201cYour MISMO AI Governance Application Portal Is Open\u201d email.") + "</p>";
