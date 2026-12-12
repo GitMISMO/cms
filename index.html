@@ -6095,7 +6095,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
        paid and waiting for access to the AI Governance portal. Other programs keep the general wording. */
     var PROG_STAGE = {
         "FRAME|AwaitingReviewSelection": { label: "Completing Their Submission", pending: "Waiting for Their Submission", next: "Complete the portal and send it to MISMO" },
-        "AI Governance|AwaitingReviewSelection": { label: "Paid, Waiting for Portal Access", pending: "Waiting for Portal Access", next: "Send portal access once it is approved", waiting: "MISMO" },
+        "AI Governance|AwaitingReviewSelection": { label: "Paid, Waiting for Portal Access", pending: "Waiting for Portal Access", next: "Send portal access", waiting: "MISMO" },
         /* portal access sent (11 Dec 2026): the company is answering and adding its documents in its own portal */
         "AI Governance|AwaitingArtifacts": { label: "Pending Evidence from the Company", pending: "Waiting for Their Submission", next: "Complete the portal and send it to MISMO", waiting: "Company" }
     };
@@ -6137,7 +6137,9 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         PrelimResultsSubmitted: "Decide on the results", PrelimQueryOpen: "Answer the question on the results", RemediationOpen: "Fix what did not pass",
         RemediationEscalated: "Follow up on the fixes", RemediationSubmitted: "Decide on the fixes", RemediationQueryOpen: "Answer the question on the fixes",
         ApprovedPendingLicense: "Mark License Agreement goes out by DocuSign", LicenseSent: "Sign the Mark License Agreement", AppealOpen: "Decide the appeal",
-        OnHold: "Nothing until the hold is released"
+        OnHold: "Nothing until the hold is released",
+        /* audit, 12 Dec 2026: a Draft read "Next: Draft" */
+        Draft: "Send the application agreement"
     };
     var TQ_KIND_TONE = { "vp-assess": "assess", invoice: "money", "app-invoice": "money", attach: "money", "fu-invoice": "money", license: "sign", expiry: "late", assessor: "assess", "fu-assessor": "assess", script: "assess",
         welcome: "co", "fu-demo": "co", "fu-quiet": "co", record: "sign", website: "co", "hold-check": "co" };
@@ -9386,10 +9388,25 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
        from the stage-notice log) or a follow-up note recorded on it. */
     var FU_WHAT = { "company-payment-reminder": "Payment reminder", "company-agreement-reminder": "Agreement reminder", "company-booking-reminder": "Booking reminder",
         "application-invoice": "Invoice emailed", "portal-invite-aigov": "Portal invitation" };
+    /* The Mark License Agreement and its weekly DocuSign reminders (mark-license-resend.js) count as emails to the company
+       (audit, 12 Dec 2026: a licence out 47 days with reminders going said "None yet") */
+    function mlEmails(f) {
+        if (!f || currentState(f) !== "LicenseSent") return [];
+        var L = licenses[[ f.org, f.program, f.product || "" ].join("|")], out = [];
+        if (!L) return out;
+        var to = L.signer && L.signer.email ? [ L.signer.email ] : [];
+        if (L.sentAt) out.push({ at: String(L.sentAt), what: "Mark License Agreement sent by DocuSign", to: to });
+        (L.resends || []).forEach((function(x) { if (x && x.at) out.push({ at: String(x.at), what: "Mark License reminder" + (/weekly/i.test(x.by || "") ? " (weekly, automatic)" : ""), to: to }); }));
+        return out;
+    }
     function lastFollowUp(f) {
         var best = null, row = String(f && f.row);
         ((typeof tdCoSent !== "undefined" && tdCoSent[row]) || []).forEach((function(x) {
             if (x && x.at && (!best || x.at > best.at)) best = { at: x.at, what: FU_WHAT[x.t] || (x.state ? titleOfState(x.state) + " email" : String(x.t || "Email").replace(/-/g, " ")) }; }));
+        mlEmails(f).forEach((function(x) { if (!best || x.at > best.at) best = { at: x.at, what: x.what }; }));
+        /* renewal notices and their reminders (the Renewal notices job) are follow-ups too (audit, 12 Dec 2026) */
+        if (f && String(f.kind || "") === "renewal" && typeof noticeLog !== "undefined") { var nk = [ f.org, f.program, f.product || "" ].join("|");
+            (noticeLog || []).forEach((function(x) { if (x && x.key === nk && x.sentAt && !x.heldBack && (!best || String(x.sentAt) > best.at)) best = { at: String(x.sentAt), what: x.subject || "Renewal notice" }; })); }
         var d = (typeof followUpDocs !== "undefined" && followUpDocs[row]) || null;
         if (d && d.at && d.active && (!best || String(d.at) > best.at)) best = { at: String(d.at), what: "Note" + (d.by ? " by " + d.by : "") + (d.reason ? ": " + d.reason : "") };
         return best;
@@ -9404,6 +9421,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         var out = [], k = c ? certKey(c) : null;
         if (k) (noticeLog || []).forEach((function(x) { if (x && x.key === k && x.sentAt) out.push({ at: String(x.sentAt), what: x.subject || "Renewal notice", to: coAddrs(x.heldBack ? x.wouldHaveGoneTo : x.sentTo), held: !!x.heldBack }); }));
         if (f && tdCoSent && tdCoSent[String(f.row)]) tdCoSent[String(f.row)].forEach((function(x) { out.push({ at: String(x.at || ""), what: x.state ? titleOfState(x.state) + " email" : String(x.t || "Email").replace(/-/g, " "), to: x.to || [] }); }));
+        if (f) mlEmails(f).forEach((function(x) { out.push(x); }));
         out.sort((function(a, b) { return a.at < b.at ? 1 : -1; }));
         return out;
     }

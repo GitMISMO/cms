@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 12:** Audit fixes: Last Email and Last Follow-Up now count the Mark License Agreement's weekly DocuSign reminders and the renewal notices (they read "None yet"); a Draft application's next step reads "Send the application agreement" (it read "Draft"); AI Governance waiting for portal access reads "Send portal access".
 - **Dec 11:** FRAME: once a first application is paid (ticked Paid here, recorded from MISMO Money, or paid before the application agreement was signed), it goes straight to Completing Their Submission and its portal invitation goes by itself, as AI Governance's does.
 - **Dec 11:** Engagement lists say how long a certification has been at its current step (it was showing how long since the application came in), and a FRAME record sent without its practical exercise says the exercise is not in yet.
 - **Dec 11:** Engagements by Certification: the AI Governance and FRAME middle section is now In the Portal only (the company still finishing its portal); those being assessed are in the lists above it.
