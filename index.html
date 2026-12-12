@@ -9420,7 +9420,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     function lastEmailFor(c, f) {
         var out = [], k = c ? certKey(c) : null;
         if (k) (noticeLog || []).forEach((function(x) { if (x && x.key === k && x.sentAt) out.push({ at: String(x.sentAt), what: x.subject || "Renewal notice", to: coAddrs(x.heldBack ? x.wouldHaveGoneTo : x.sentTo), held: !!x.heldBack }); }));
-        if (f && tdCoSent && tdCoSent[String(f.row)]) tdCoSent[String(f.row)].forEach((function(x) { out.push({ at: String(x.at || ""), what: x.state ? titleOfState(x.state) + " email" : String(x.t || "Email").replace(/-/g, " "), to: x.to || [] }); }));
+        if (f && tdCoSent && tdCoSent[String(f.row)]) tdCoSent[String(f.row)].forEach((function(x) { out.push({ at: String(x.at || ""), what: FU_WHAT[x.t] ? FU_WHAT[x.t] : x.state ? titleOfState(x.state) + " email" : String(x.t || "Email").replace(/-/g, " "), to: x.to || [] }); }));
         if (f) mlEmails(f).forEach((function(x) { out.push(x); }));
         out.sort((function(a, b) { return a.at < b.at ? 1 : -1; }));
         return out;
