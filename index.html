@@ -9155,9 +9155,14 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                    straight to Pending Evidence from the Company, which opens its portal and sends the invitation (Stage notices) */
                 recordMove(f, "AwaitingArtifacts", null, "Paid" + (body.orderId ? ", Aptify order " + body.orderId : "") + ", so its portal opened and the invitation went");
                 movedOn = "portal";
+            } else if (f.program === "FRAME" && String(f.kind || "initial") !== "renewal" && STATE.AwaitingReviewSelection) {
+                /* FRAME (Jonna, 11 Dec 2026: its portal invitation goes "automatically once paid"): paid, it goes straight to
+                   Completing Their Submission, which opens its portal and sends the invitation (Stage notices) */
+                recordMove(f, "AwaitingReviewSelection", null, "Paid" + (body.orderId ? ", Aptify order " + body.orderId : "") + ", so its portal opened and the invitation went");
+                movedOn = "portal";
             }
         }
-        toast(what.charAt(0).toUpperCase() + what.slice(1) + (movedOn === "portal" ? ", and " + f.org + "’s AI Governance portal invitation goes " + sendDayText() + "." : movedOn ? ", and " + f.org + " moved on to Awaiting Demo Selection." : "."));
+        toast(what.charAt(0).toUpperCase() + what.slice(1) + (movedOn === "portal" ? ", and " + f.org + "’s " + f.program + " portal invitation goes " + sendDayText() + "." : movedOn ? ", and " + f.org + " moved on to Awaiting Demo Selection." : "."));
         renderAll();
     }
     function feeLine(f) {
