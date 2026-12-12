@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 11:** Engagement lists say how long a certification has been at its current step (it was showing how long since the application came in), and a FRAME record sent without its practical exercise says the exercise is not in yet.
 - **Dec 11:** Engagements by Certification: the AI Governance and FRAME middle section is now In the Portal only (the company still finishing its portal); those being assessed are in the lists above it.
 - **Dec 11:** Engagements by Certification: In the Portal or Being Assessed now comes before Waiting on Documents or Payment, and FRAME is broken down the same way as AI Governance (Paid, Waiting on MISMO; In the Portal or Being Assessed; Waiting on Documents or Payment).
 - **Dec 11:** Engagement lists (All Portals and the Assessor Portal views) say when each company was last followed up, and how: the newest email that reached them (invoice, reminder, stage email) or a follow-up note, or "No follow-up yet".

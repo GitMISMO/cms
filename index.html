@@ -9639,6 +9639,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         var docs = dr.docs || [];
         if (q && q.receivedAt && q.source === "portal") {
             body = '<p class="pc-note"><b>Sent to MISMO ' + esc(fmt(String(q.receivedAt).slice(0, 10))) + "</b>" + (q.by ? " by " + esc(q.by) : "") + (q.sendings > 1 ? " (sent " + q.sendings + " times; this is the latest)" : "") + ". Open their portal to read every answer.</p>";
+            /* FRAME sent without its practical exercise (Jonna, 11 Dec 2026): say so, since it is not ready for review until it is in */
+            if (f.program === "FRAME" && w && !docs.some((function(x) { return x && x.area === "exercise"; }))) body += '<p class="pc-note"><b>The practical exercise response is not in yet.</b> It stays at ' + esc(stateLabelOf(f, "AwaitingReviewSelection")) + " until they upload it and send their portal again; the weekly reminder asks them to.</p>";
         } else if (q && q.receivedAt) {
             body = '<p class="pc-note"><b>Received ' + esc(fmt(String(q.receivedAt).slice(0, 10))) + "</b>" + (q.by ? " from " + esc(q.by) : "") + ". " +
                 "The answers and any documents are in the email to certifications@mismo.org headed \u201cNew application: MISMO FRAME Questionnaire\u201d, " +
@@ -14898,7 +14900,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             + '<span class="er-pg"><span class="pv-tag">' + esc(f.program || "") + '</span><span class="pv-tag soft">' + esc(kindLabel(f)) + "</span></span>"
             + '<span class="er-jr">' + pvBar(f) + "<i>" + esc(PV_JOURNEY[pvStop(f)].t) + " · " + esc(stateLabelOf(f, st)) + "</i></span>"
             + '<span class="er-st' + (mine ? " you" : scriptOutstanding(f) ? " bad" : "") + '"><b>' + esc(mine ? (TQ_NEXT[st] || "Your move") : scriptOutstanding(f) ? "Waiting on MISMO: certification script" : pendingLabel(f)) + "</b>"
-            + "<i>" + (d ? esc(fmt(d)) + " · " + esc(pvWhen(pvUntil(d))) : f.age != null ? esc(f.age) + " days at this step" : "") + "</i>"
+            + "<i>" + (d ? esc(fmt(d)) + " · " + esc(pvWhen(pvUntil(d))) : fuDaysInState(f) != null ? esc(fuDaysInState(f)) + (fuDaysInState(f) === 1 ? " day" : " days") + " at this step" : "") + "</i>"
             + '<span class="er-money">' + esc(moneyLine(f)) + "</span>" + (mine ? "" : '<span class="er-fu">' + esc(lastFollowUpLine(f)) + "</span>") + "</span>"
             + '<span class="er-go">›</span></button>';
     }
