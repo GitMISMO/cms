@@ -226,6 +226,7 @@ before, so the page is ready for them.
 
 - `playbook.html`: the Certification Email Playbook.
 - `approvals.html`: My Approvals, the VP's one-click decisions.
+- `their-work.html?row=<row>`: everything a company has put in its certification portal, live, sent or not (opened from The Company Portal on a record).
 - `sent.html`: every email the certification system has sent.
 - **The Sent Emails tab.** The **Sent Emails** tab beside Activity in the CMS is that page,
   embedded (`sent.html?embed=1`).

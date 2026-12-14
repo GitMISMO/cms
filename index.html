@@ -9692,7 +9692,9 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                 if (x.uploading || (f.program === "AI Governance" && !x.file)) return "";
                 return '<a href="' + esc(spLink(ML_SITE, QN_SP + l.folder + "/" + (x.file || x.name))) + '" target="_blank" rel="noopener" style="font-size:13px">' + esc(x.file || x.name) + "</a>"; })).join("") + "</div>";
         }
-        var link = l && l.link ? '<div class="na-acts" style="margin-top:8px"><button class="lc-btn" type="button" data-qnopen="' + esc(String(f.row)) + '">Open Their Portal</button><button class="lc-btn ghost" type="button" data-qncopy="' + esc(String(f.row)) + '">Copy Their Portal Link</button></div>' +
+        /* See Their Work So Far (Jonna, 14 Dec 2026: "i need a way to see the submissions before they're submitted"): every answer and file, live, sent or not */
+        var tw = l && l.link ? '<a class="lc-btn" href="their-work.html?row=' + encodeURIComponent(String(f.row)) + '" target="_blank" rel="noopener">See Their Work So Far</a>' : "";
+        var link = l && l.link ? '<div class="na-acts" style="margin-top:8px">' + tw + '<button class="lc-btn" type="button" data-qnopen="' + esc(String(f.row)) + '">Open Their Portal</button><button class="lc-btn ghost" type="button" data-qncopy="' + esc(String(f.row)) + '">Copy Their Portal Link</button></div>' +
             '<p class="pc-note" style="margin-top:6px">Anyone holding this link can work in this company\u2019s portal, so send it only to them. What you change there saves to their portal too.</p>' : "";
         return '<div class="dsect" data-qnbox="' + esc(String(f.row)) + '"><h4>The Company Portal</h4>' + body + files + link + "</div>";
     }
