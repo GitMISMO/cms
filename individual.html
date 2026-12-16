@@ -291,16 +291,18 @@ html.embed body.person-open main{display:none}
 .hbtn.solid{background:#74bfeb;color:#06202f;border-color:#74bfeb}
 .hbtn.solid:hover{background:#94c8e9}
 html.embed .hbtn.cms{display:none}
-.tqh-cnt{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
-.tqh-ct{background:rgba(255,255,255,.08);border:1px solid rgba(116,191,235,.25);border-radius:8px;padding:8px 14px;min-width:110px;display:flex;flex-direction:column}
-.tqh-ct b{font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}.tqh-ct span{font-size:11.5px;color:rgba(255,255,255,.72)}
+.tqh-cnt{display:flex;flex-wrap:wrap;row-gap:18px;margin-top:34px}
+.tqh-ct{display:flex;flex-direction:column;padding:2px 34px 0;border-left:1px solid rgba(116,191,235,.35)}.tqh-ct:first-child{padding-left:0;border-left:0}
+.tqh-ct span{font-size:12.5px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:#a9d8f3}
+.tqh-ct b{order:2;font-size:64px;font-weight:700;line-height:1;letter-spacing:-1.5px;margin-top:8px;font-variant-numeric:tabular-nums;color:#fff}
+.tqh-ct.tot b{color:#74bfeb}.tqh-ct small{order:3;font-size:13px;color:rgba(255,255,255,.7);margin-top:6px}
 .tqh-pies{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .tqh-pt{font-size:12px;font-weight:700;margin-bottom:6px}.tqh-svg{width:100%;max-width:130px;display:block;margin:0 auto 8px}
 .tqh-leg{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:12px}
-.tqh-leg li{display:grid;grid-template-columns:10px minmax(0,1fr) auto 36px;gap:6px;align-items:center}.tqh-leg i{width:10px;height:10px;border-radius:2px}
+.tqh-leg li span{white-space:nowrap}.tqh-leg li{display:grid;grid-template-columns:10px minmax(0,1fr) auto 36px;gap:6px;align-items:center}.tqh-leg i{width:10px;height:10px;border-radius:2px}
 .tqh-leg b{font-variant-numeric:tabular-nums}.tqh-leg small{color:rgba(255,255,255,.65);text-align:right;font-size:11.5px}
 .tqh-note{font-size:11px;color:rgba(255,255,255,.62)}
-@media(max-width:600px){.tqh-pies{grid-template-columns:minmax(0,1fr)}.tqh-ct{flex:1;min-width:90px}}
+@media(max-width:600px){.tqh-pies{grid-template-columns:minmax(0,1fr)}.tqh-ct{padding:2px 18px 0}.tqh-ct b{font-size:44px}}
 .tqh-needs{background:rgba(255,255,255,.07);border:1px solid rgba(116,191,235,.25);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:6px;position:relative;z-index:1;min-width:0}
 .tqh-nh{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:rgba(255,255,255,.7);display:flex;gap:8px;align-items:baseline}
 .tqh-nh span{letter-spacing:0;text-transform:none;font-weight:500;color:rgba(255,255,255,.5)}
@@ -1430,7 +1432,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     if (target && el.id === target) { el.classList.remove('pk-flash'); void el.offsetWidth; el.classList.add('pk-flash'); }
   }
   /* the four company types, in this fixed order and colour (MISMO chart palette, dark slots) */
-  var TYPES = [['Lenders', '#3987e5'], ['Vendors', '#d95926'], ['Government', '#199e70'], ['Other', '#7a9db4']];
+  var TYPES = [['Lenders', '#3987e5', 'Lenders and Investors'], ['Vendors', '#d95926', 'Vendors'], ['Government', '#199e70', 'Government'], ['Other', '#7a9db4', 'Other']];
   function pctRound(counts) {   /* largest remainder, so the percents add to 100 */
     var tot = counts.reduce(function (a, b) { return a + b; }, 0); if (!tot) return counts.map(function () { return 0; });
     var raw = counts.map(function (n) { return n * 100 / tot; }), fl = raw.map(Math.floor), left = 100 - fl.reduce(function (a, b) { return a + b; }, 0);
@@ -1441,17 +1443,17 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     var D = (TYPEDATA && TYPEDATA.programs && TYPEDATA.programs[pr]) || null, wrap = h('div', { class: 'tqh-pie' }, h('div', { class: 'tqh-pt', text: pr + 's' }));
     if (!D) { wrap.appendChild(h('div', { class: 'tqh-note', text: 'Not read yet. It updates every morning.' })); return wrap; }
     var counts = TYPES.map(function (t) { return +D[t[0]] || 0; }), tot = counts.reduce(function (a, b) { return a + b; }, 0), pc = pctRound(counts), NS = 'http://www.w3.org/2000/svg';
-    var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '-52 -52 104 104'); svg.setAttribute('class', 'tqh-svg'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', pr + 's by company type');
+    var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '-52 -52 104 104'); svg.setAttribute('class', 'tqh-svg'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', pr + 's by company type: ' + TYPES.map(function (t, i) { return t[2] + ' ' + counts[i]; }).join(', '));
     var a0 = -Math.PI / 2;
     counts.forEach(function (n, i) {
       if (!n || !tot) return;
-      var el, a1 = a0 + n / tot * 2 * Math.PI, title = document.createElementNS(NS, 'title'); title.textContent = TYPES[i][0] + ': ' + n + ' of ' + tot + ' (' + pc[i] + '%)';
+      var el, a1 = a0 + n / tot * 2 * Math.PI, title = document.createElementNS(NS, 'title'); title.textContent = TYPES[i][2] + ': ' + n + ' of ' + tot + ' (' + pc[i] + '%)';
       if (n === tot) { el = document.createElementNS(NS, 'circle'); el.setAttribute('r', '48'); }
       else { el = document.createElementNS(NS, 'path'); el.setAttribute('d', 'M0 0 L' + (48 * Math.cos(a0)).toFixed(2) + ' ' + (48 * Math.sin(a0)).toFixed(2) + ' A48 48 0 ' + (a1 - a0 > Math.PI ? 1 : 0) + ' 1 ' + (48 * Math.cos(a1)).toFixed(2) + ' ' + (48 * Math.sin(a1)).toFixed(2) + ' Z'); }
       el.setAttribute('fill', TYPES[i][1]); el.setAttribute('stroke', '#173f5c'); el.setAttribute('stroke-width', '2'); el.appendChild(title); svg.appendChild(el); a0 = a1;
     });
     wrap.appendChild(svg);
-    wrap.appendChild(h('ul', { class: 'tqh-leg' }, TYPES.map(function (t, i) { return h('li', { title: t[0] + ': ' + counts[i] + ' of ' + tot + ' (' + pc[i] + '%)' }, h('i', { style: 'background:' + t[1] }), h('span', { text: t[0] }), h('b', { text: String(counts[i]) }), h('small', { text: pc[i] + '%' })); })));
+    wrap.appendChild(h('ul', { class: 'tqh-leg' }, TYPES.map(function (t, i) { return h('li', { title: t[2] + ': ' + counts[i] + ' of ' + tot + ' (' + pc[i] + '%)' }, h('i', { style: 'background:' + t[1] }), h('span', { text: t[2] }), h('b', { text: String(counts[i]) }), h('small', { text: pc[i] + '%' })); })));
     return wrap;
   }
   function renderHero() {
@@ -1471,13 +1473,13 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     var cnt = { CMSP: counted(curList('CMSP')), AMSP: counted(curList('AMSP')) }, who = {};
     ['CMSP', 'AMSP'].forEach(function (pr) { curList(pr).forEach(function (c) { if (!isTest(c)) who[c.person] = 1; }); });
     var tiles = h('div', { class: 'tqh-cnt' }, [['Active CMSPs', cnt.CMSP, ''], ['Active AMSPs', cnt.AMSP, ''], ['Total Active', cnt.CMSP + cnt.AMSP, 'held by ' + Object.keys(who).length + ' people']].map(function (t) {
-      return h('div', { class: 'tqh-ct', title: t[2] || null }, h('b', { text: String(t[1]) }), h('span', { text: t[0] }));
+      return h('div', { class: 'tqh-ct' + (t[2] ? ' tot' : ''), title: t[2] || null }, h('span', { text: t[0] }), h('b', { text: String(t[1]) }), t[2] ? h('small', { text: t[2] }) : null);
     }));
     var side = h('div', { class: 'tqh-needs' }, h('div', { class: 'tqh-nh', text: 'Active Holders by Company Type' }));
     var pies = h('div', { class: 'tqh-pies' });
     ['CMSP', 'AMSP'].forEach(function (pr) { pies.appendChild(companyPie(pr)); });
     side.appendChild(pies);
-    side.appendChild(h('div', { class: 'tqh-note', text: 'Company type from Member 360. Other: GSEs and companies not on record.' }));
+    side.appendChild(h('div', { class: 'tqh-note', text: 'Company type from Member 360. Government includes GSEs. Other: companies not on record.' }));
     H.appendChild(h('div', { class: 'tqh' }, h('div', { class: 'tqh-hi' }, h('div', { class: 'tqh-eb', text: heroDate() }), h('h1', { text: 'CMSP & AMSP' }), h('p', { text: say }), acts, tiles), side));
   }
   function tile(t) {
