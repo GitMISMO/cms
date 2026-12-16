@@ -220,7 +220,7 @@ table.pts input[type=number]{width:62px;font:12.5px var(--display);padding:3px 5
 .prow{width:100%;border:0;border-bottom:1px solid var(--rule);background:transparent;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
 .prow:hover{background:var(--surface-2)}.prow.open{background:var(--surface-2)}
 .prow .pn b{display:block;font-size:13.5px}.prow .pn small{display:block;font-size:12px;color:var(--ink-3)}
-.prow .pp,.prow .px{font-size:13px}.prow .px{color:var(--ink-2)}.prow .px.mine{color:var(--warn);font-weight:600}
+.prow .pp,.prow .px{font-size:13px}.prow .px{color:var(--ink-2)}.prow .px.mine{color:var(--warn);font-weight:600}.prow .px .mr{display:block;color:var(--warn);font-weight:600}.prow .px .mr.none{color:var(--ink-3);font-weight:400}
 .prow .ps{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 .pjr{display:flex;flex-direction:column;gap:5px;min-width:0}
 .pjb{display:flex;gap:3px}.pjb i{flex:1;height:6px;border-radius:2px;background:var(--rule)}
@@ -291,6 +291,16 @@ html.embed body.person-open main{display:none}
 .hbtn.solid{background:#74bfeb;color:#06202f;border-color:#74bfeb}
 .hbtn.solid:hover{background:#94c8e9}
 html.embed .hbtn.cms{display:none}
+.tqh-cnt{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.tqh-ct{background:rgba(255,255,255,.08);border:1px solid rgba(116,191,235,.25);border-radius:8px;padding:8px 14px;min-width:110px;display:flex;flex-direction:column}
+.tqh-ct b{font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}.tqh-ct span{font-size:11.5px;color:rgba(255,255,255,.72)}
+.tqh-pies{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.tqh-pt{font-size:12px;font-weight:700;margin-bottom:6px}.tqh-svg{width:100%;max-width:130px;display:block;margin:0 auto 8px}
+.tqh-leg{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:12px}
+.tqh-leg li{display:grid;grid-template-columns:10px minmax(0,1fr) auto 36px;gap:6px;align-items:center}.tqh-leg i{width:10px;height:10px;border-radius:2px}
+.tqh-leg b{font-variant-numeric:tabular-nums}.tqh-leg small{color:rgba(255,255,255,.65);text-align:right;font-size:11.5px}
+.tqh-note{font-size:11px;color:rgba(255,255,255,.62)}
+@media(max-width:600px){.tqh-pies{grid-template-columns:minmax(0,1fr)}.tqh-ct{flex:1;min-width:90px}}
 .tqh-needs{background:rgba(255,255,255,.07);border:1px solid rgba(116,191,235,.25);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:6px;position:relative;z-index:1;min-width:0}
 .tqh-nh{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:rgba(255,255,255,.7);display:flex;gap:8px;align-items:baseline}
 .tqh-nh span{letter-spacing:0;text-transform:none;font-weight:500;color:rgba(255,255,255,.5)}
@@ -723,7 +733,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     return attempt(0);
   }
 
-  var CFG = null, MEMBERS = [], LOG = { docs: {}, inbox: {} }, HELD = [], me = null, canWrite = false;
+  var CFG = null, TYPEDATA = null, MEMBERS = [], LOG = { docs: {}, inbox: {} }, HELD = [], me = null, canWrite = false;
   function people() { return (COLL['db-ind-people'] || {}).docs || {}; }
   function cycles() { return (COLL['db-ind-cycles'] || {}).docs || {}; }
   function fullName(p) { return [p.first, p.last].filter(Boolean).join(' ').trim(); }
@@ -776,9 +786,20 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     var co = cleanCo(p.company);
     var byName = co ? MEMBERS.filter(function (m) { return cleanCo(m.name) === co; }) : [];
     if (byName.length === 1) return Object.assign({ how: 'company name' }, byName[0]);
-    if (byDom.length > 1) return Object.assign({ how: 'email domain (several companies share it)' }, byDom[0]);
+    if (byDom.length > 1) {
+      /* CN-601: several member companies share the domain and the name doesn't pick one. Keep those whose name holds what
+         they typed (or the other way round), letters only; choose the one with the most comps left this year, then the higher level. */
+      var lt = function (x) { return norm(x).replace(/[^a-z0-9]/g, ''); }, typed = lt(cleanCo(p.company) || p.company);
+      var near = typed.length >= 3 ? byDom.filter(function (m) { var n = lt(cleanCo(m.name) || m.name); return n.indexOf(typed) >= 0 || typed.indexOf(n) >= 0; }) : [];
+      if (!near.length) return null;
+      var yr = String(new Date().getFullYear()), rank = { Chair: 4, Executive: 3, Associate: 2, Corporate: 1 };
+      var left = function (m) { return Math.max(0, allotment(m.level) - compsUsed(m.aptifyId, yr)); };
+      near.sort(function (a, b) { return left(b) - left(a) || (rank[b.level] || 0) - (rank[a.level] || 0); });
+      return Object.assign({ how: 'email domain (several companies share it)', sharedDomain: dom, sharedCount: byDom.length }, near[0]);
+    }
     return null;
   }
+  function domainShared(p) { var dom = norm(p.email).split('@')[1] || ''; return !!dom && !FREE[dom] && MEMBERS.filter(function (m) { return (m.domains || []).indexOf(dom) >= 0; }).length > 1; }
   function allotment(level) { return ((CFG.champions || {}).allotment || {})[level] || 0; }
   function compsUsed(aptifyId, year, exceptCycle) {
     var all = cycles(), n = 0;
@@ -796,7 +817,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     if (feeKeys(c).every(function (k) { return f[k] && f[k].status === 'paid'; })) return null;
     var m = memberFor(personOf(c));
     if (!m) return null;
-    c.memberMatch = { name: m.name, aptifyId: m.aptifyId, level: m.level, how: m.how };
+    c.memberMatch = { name: m.name, aptifyId: m.aptifyId, level: m.level, how: m.how, sharedDomain: m.sharedDomain || null };
     var year = String(on).slice(0, 4), allow = allotment(m.level);
     if (!allow) return null;
     var used = compsUsed(m.aptifyId, year, null);
@@ -868,7 +889,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       var show = function (v) { v = String(v == null ? '' : v).trim(); return v === '' ? '(blank)' : v.length > 80 ? v.slice(0, 80) + '\u2026' : v; };
       var yours = window.confirm('While you had this open, someone else saved a different value in the same ' + (ask.length === 1 ? 'field' : 'fields') + ':\n\n' +
         ask.map(function (k) { return '\u2022 ' + labels[k] + ' \u2014 theirs: ' + show(now[k]) + '   \u00b7   yours: ' + show(vals[k]); }).join('\n') +
-        '\n\nOK keeps yours. Cancel keeps theirs for ' + (ask.length === 1 ? 'this field' : 'these fields') + ' \u2014 your other changes still save.');
+        '\n\nOK keeps yours. Cancel keeps theirs for ' + (ask.length === 1 ? 'this field' : 'these fields') + '. Your other changes still save.');
       ask.forEach(function (k) { memo[k] = yours; });
     }
     both.forEach(function (k) { if (!memo[k]) delete out[k]; });
@@ -909,7 +930,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   /* ---- what a card shows ---- */
   function chips(c) {
     var out = [h('span', { class: 'chip', text: c.program + (c.kind === 'renewal' ? ' Renewal' : '') }), h('span', { class: 'pill ' + c.status, text: STATUS[c.status] || c.status })];
-    if (c.comp) out.push(h('span', { class: 'chip good', text: 'Champion Comp' }));
+    if (c.comp) out.push(h('span', { class: 'chip good', text: 'Champion comp' }));
     return out;
   }
   function pointsBlock(c, id, editable) {
@@ -1006,7 +1027,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     var s = score(c, CFG, easternDate(c.submittedAt || new Date().toISOString()));
     if (s.window && (s.window.outside || s.window.lifted)) row.appendChild(h('button', { class: 'btn ghost', type: 'button', 'data-act': 'window', text: s.window.lifted ? 'Restore the 24-Month Window' : 'Lift the 24-Month Window', disabled: !canWrite, onclick: function () {
       if (s.window.lifted) return saveCycle(c.id, function (x) { delete x.windowOverride; refreshPoints(x); history(x, 'The 24-month window applies again.'); }, 'The 24-month window applies again.');
-      ask(body, { intro: 'Counts this renewal\'s older activity, for extenuating circumstances. The reason is kept on the record.', fields: [{ key: 'reason', label: 'Reason', type: 'textarea', required: true }], button: 'Lift the Window',
+      ask(body, { intro: 'This counts the renewal\'s older activity, for extenuating circumstances. The reason stays on the record.', fields: [{ key: 'reason', label: 'Reason', type: 'textarea', required: true }], button: 'Lift the Window',
         onsave: function (v) { return saveCycle(c.id, function (x) { x.windowOverride = { by: me.name, at: new Date().toISOString(), reason: v.reason }; refreshPoints(x); history(x, '24-month window lifted: ' + v.reason); }, 'Window lifted.'); } });
     } }));
     row.appendChild(h('button', { class: 'btn ghost', type: 'button', text: 'Open the Person', onclick: function () { openPerson(c.person); } }));
@@ -1018,7 +1039,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   function verify(c, body) {
     var s = score(c, CFG, easternDate(c.submittedAt || new Date().toISOString()));
     var warn = [];
-    if (s.pointsApply && !s.ok) warn.push('It is short of the threshold: ' + s.short.join('; ') + '.');
+    if (s.pointsApply && !s.ok) warn.push('It is short of the points needed: ' + s.short.join('; ') + '.');
     if (c.reference && !c.reference.received) warn.push('No reference has been received.');
     if (c.bootCamp && !c.bootCamp.proof && !c.bootCamp.passed) warn.push('No Boot Camp proof is attached.');
     var fields = [{ key: 'on', label: 'Verified On', type: 'date', value: today(), required: true }];
@@ -1040,7 +1061,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       } });
   }
   function withdraw(c, body) {
-    ask(body, { intro: 'Takes it off the to-do with no email sent. It stays on the person\'s record.', fields: [{ key: 'reason', label: 'Reason', type: 'textarea', required: true }], button: 'Withdraw', kind: 'bad',
+    ask(body, { intro: 'This takes it off the list without sending an email. It stays on the person\'s record.', fields: [{ key: 'reason', label: 'Reason', type: 'textarea', required: true }], button: 'Withdraw', kind: 'bad',
       onsave: function (v) { return saveCycle(c.id, function (x) { x.status = 'Withdrawn'; x.withdrawn = { at: new Date().toISOString(), by: me.name, reason: v.reason }; history(x, 'Withdrawn: ' + v.reason); }, 'Withdrawn.'); } });
   }
   function feeLabel(k, c) { return k === 'renewal' ? 'Renewal Fee' : (k === 'exam' ? 'Exam Fee' : 'Enrollment Fee'); }
@@ -1061,10 +1082,10 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   function checkLine(c) {
     var k = c.check; if (!k) return null;
     var asOf = k.asOf ? ' (as of ' + longDate(k.asOf) + ')' : '', n = (k.items || []).filter(function (x) { return x.status === 'hand' || x.status === 'more'; }).length;
-    var text = !k.records ? 'MISMO\u2019s records have nothing under their email, so every activity needs your check.'
+    var text = !k.records ? 'MISMO\u2019s records have nothing under their email, so check every activity.'
       : k.clean ? 'Every activity is in MISMO\u2019s records' + asOf + '.' + (c.kind === 'renewal' ? '' : ' The points need no further check.')
       : n + ' activit' + (n === 1 ? 'y isn\u2019t' : 'ies aren\u2019t') + ' in MISMO\u2019s records' + asOf + ': check ' + (n === 1 ? 'it' : 'them') + ' below.';
-    return h('div', { class: 'hint', style: 'margin:0 0 6px', text: 'Checked against MISMO\u2019s records. ' + text });
+    return h('div', { class: 'hint', style: 'margin:0 0 6px', text: text });
   }
   /* MISMO Money payments the job couldn't match for certain (cms-data ind-money-held.json): shown on each card they may
      belong to, with Record It, which records the fee as paid with that order. */
@@ -1088,17 +1109,18 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     var kind = 'warn', title, text;
     if (feesSettled(c)) {
       kind = 'good';
-      title = c.comp ? 'Champion Comp' : 'Paid';
+      title = c.comp ? 'Champion comp' : 'Paid';
       text = c.comp ? 'Already applied: ' + c.comp.company + '.' : (keys.length > 1 ? 'The fees are already paid.' : 'The ' + feeLabel(keys[0], c).toLowerCase() + ' is already paid.');
     } else {
       var m = c.comp ? null : memberFor(p), allow = m ? allotment(m.level) : 0;
       var left = m && allow ? Math.max(0, allow - compsUsed(m.aptifyId, year)) : 0;
       if (m && left > 0) {
-        kind = 'good'; title = 'Champion Comp';
+        kind = 'good'; title = 'Champion comp';
         /* others waiting for review who would draw on the same company's comps */
         var others = openCycles().filter(function (x) { if (x.id === c.id || x.status !== 'InReview' || x.comp || feesSettled(x)) return false; var mx = memberFor(personOf(x)); return mx && String(mx.aptifyId) === String(m.aptifyId); }).length;
         text = m.name + ' (' + m.level + ') has ' + left + ' of its ' + allow + ' comp' + (allow === 1 ? '' : 's') + ' left for ' + year + '. One is applied when you verify, so there is no fee to pay.' +
           (others && others >= left ? ' ' + others + ' other' + (others === 1 ? ' is' : 's are') + ' waiting from this company, and comps go in the order you verify.' : '') +
+          (m.sharedDomain ? ' Several member companies use ' + m.sharedDomain + ', so ' + m.name + ' was chosen because it has comps left. Use Apply a Comp to change it.' : '') +
           (saidNo ? ' They answered No to using one: remove it after verifying if they would rather pay.' : '');
       } else {
         var due = keys.filter(function (k) { return !(f[k] && (f[k].status === 'paid' || f[k].status === 'comped')); });
@@ -1109,7 +1131,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
           (c.member === true && !m ? ' The member rate is from their answer: ' + (p.company || 'their company') + ' isn\u2019t on the member list.' : '');
         if (m && !allow) text += ' ' + (norm(m.name) === norm(fullName(p)) ? 'Their ' + m.level + ' membership has' : m.name + ' (' + m.level + ') has') + ' no Champion comps.';
         else if (m && allow) text += ' ' + m.name + ' has used ' + (allow === 1 ? 'its one ' + year + ' comp.' : 'all ' + allow + ' of its ' + year + ' comps.');
-        else if (saidYes) text += ' They asked to use a Champion comp, but their company isn\u2019t matched to a member company. If it should be, use Apply a Comp once it\u2019s verified.';
+        else if (saidYes) text += (p.email && domainShared(p) ? ' Several member companies use their email domain and none matches their company, so none was chosen.' : ' They asked to use a Champion comp, but their company isn\u2019t matched to a member company.') + ' If it should be, use Apply a Comp once it\u2019s verified.';
         if (due.some(function (k) { return f[k] && f[k].status === 'claimed'; })) text += ' They say they\u2019ve already paid: check Aptify.';
       }
     }
@@ -1122,7 +1144,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     var fees = h('div', { class: 'fees' });
     feeKeys(c).forEach(function (k) {
       var f = (c.fees || {})[k] || { status: 'due' };
-      var v = f.status === 'paid' ? 'Paid' + (f.on ? ' ' + longDate(f.on) : '') : f.status === 'comped' ? 'Champion comp' + (c.comp ? ': ' + c.comp.company : '') : f.status === 'claimed' ? 'Applicant says paid: check Aptify' : 'Due (' + feeAmount(k, c) + ')';
+      var v = f.status === 'paid' ? 'Paid' + (f.on ? ' ' + longDate(f.on) : '') : f.status === 'comped' ? 'Champion Comp' + (c.comp ? ': ' + c.comp.company : '') : f.status === 'claimed' ? 'Says Paid: Check Aptify' : 'Due (' + feeAmount(k, c) + ')';
       var box = h('div', { class: 'fee' }, h('div', { class: 't', text: feeLabel(k, c) }), h('div', { class: 'v', text: v }));
       if (f.status !== 'paid' && f.status !== 'comped') box.appendChild(h('button', { class: 'mini', type: 'button', 'data-act': 'paid', text: 'Record Paid', disabled: !canWrite, onclick: function () {
         ask(body, { intro: 'Check the payment in Aptify first.', fields: [{ key: 'on', label: 'Paid On', type: 'date', value: today(), required: true }, { key: 'order', label: 'Aptify Order Number', type: 'text' }], button: 'Record Paid', kind: 'good',
@@ -1143,11 +1165,11 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       var e = c.exam || {};
       var ex = h('div', { class: 'fee' }, h('div', { class: 't', text: 'CMSP Exam' }), h('div', { class: 'v', text: e.passedOn ? 'Passed ' + longDate(e.passedOn) : (e.accessFrom ? 'Access opened ' + longDate(e.accessFrom) + ', through ' + longDate(addDays(e.accessFrom, (prog(c).exam || {}).accessDays || 365)) : 'Not taken') }));
       if (!e.accessFrom && !e.passedOn) ex.appendChild(h('button', { class: 'mini', type: 'button', 'data-act': 'access', text: 'Exam Access Opened', disabled: !canWrite, onclick: function () {
-        ask(body, { intro: 'Only if their access was opened some other way: buying the exam opens it in TopClass on its own. Sends the exam-access email (access lasts a year from this date).', fields: [{ key: 'on', label: 'Access Opened On', type: 'date', value: today(), required: true }], button: 'Send Exam Access',
+        ask(body, { intro: 'Use this only if their access was opened some other way. Buying the exam opens it in TopClass on its own. This sends the exam access email, and access lasts a year from this date.', fields: [{ key: 'on', label: 'Access Opened On', type: 'date', value: today(), required: true }], button: 'Send Exam Access',
           onsave: function (vv) { return saveCycle(c.id, function (x) { x.exam = Object.assign({}, x.exam || {}, { accessFrom: vv.on, accessAt: new Date().toISOString(), accessBy: me.name }); history(x, 'Exam access opened ' + longDate(vv.on) + '.'); }, 'Saved: the exam-access email follows.'); } });
       } }));
       if (!e.passedOn) ex.appendChild(h('button', { class: 'mini', type: 'button', 'data-act': 'pass', text: 'Record Exam Passed', disabled: !canWrite, style: 'margin-left:6px', onclick: function () {
-        var warn = feesSettled(c) ? '' : 'The fees are not all recorded as paid; record them too, or the certification waits for them. ';
+        var warn = feesSettled(c) ? '' : 'Not every fee is recorded as paid. Record them too, or the certification waits for them. ';
         ask(body, { intro: warn + 'The Certification Date is the exam pass date.', fields: [{ key: 'on', label: 'Passed On', type: 'date', value: today(), required: true }], button: 'Record the Pass', kind: 'good',
           onsave: function (vv) { var issued = false; return saveCycle(c.id, function (x) { x.exam = Object.assign({}, x.exam || {}, { passed: true, passedOn: vv.on, by: me.name }); history(x, 'Exam passed ' + longDate(vv.on) + '.'); issued = maybeIssue(x, today()); }, null).then(function (ok) { if (ok !== false) toast(issued ? 'Certified: the certificate and the congratulations email follow.' : 'Exam pass recorded.'); }); } });
       } }));
@@ -1169,7 +1191,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   function compByHand(c, body) {
     var opts = [['', 'Choose the company']].concat(MEMBERS.filter(function (m) { return allotment(m.level); }).sort(function (a, b) { return a.name.localeCompare(b.name); })
       .map(function (m) { return [m.aptifyId, m.name + ' (' + m.level + ', ' + Math.max(0, allotment(m.level) - compsUsed(m.aptifyId, today().slice(0, 4))) + ' left)']; }));
-    ask(body, { intro: 'For when the person\'s company was not matched on its own. Uses one of the company\'s comps for this calendar year.', fields: [{ key: 'id', label: 'Company', type: 'select', options: opts, required: true }], button: 'Apply the Comp', kind: 'good',
+    ask(body, { intro: 'Use this when the person\'s company wasn\'t matched on its own. It uses one of the company\'s comps for this calendar year.', fields: [{ key: 'id', label: 'Company', type: 'select', options: opts, required: true }], button: 'Apply the Comp', kind: 'good',
       onsave: function (v) {
         var m = MEMBERS.filter(function (x) { return String(x.aptifyId) === v.id; })[0]; if (!m) throw new Error('Choose a company.');
         var year = today().slice(0, 4), left = allotment(m.level) - compsUsed(m.aptifyId, year);
@@ -1295,7 +1317,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         saveCycle(c.id, function (x) { x.certificateRequested = { at: new Date().toISOString(), by: me.name }; history(x, 'Certificate requested.'); }, 'Requested: it appears here within a few minutes. No email is sent.');
       } }));
       if (c.certDate) row.appendChild(h('button', { class: 'btn ghost', type: 'button', text: 'Correct the Dates', disabled: !canWrite, onclick: function () {
-        ask(body, { intro: 'For correcting a record. No email is sent; a new certificate is made if there was one.', fields: [{ key: 'cert', label: 'Certification Date', type: 'date', value: c.certDate, required: true }, { key: 'exp', label: 'Valid Through', type: 'date', value: c.expiry, required: true }, { key: 'reason', label: 'Reason', type: 'textarea', required: true }], button: 'Save',
+        ask(body, { intro: 'Use this to correct a record. No email is sent, and a new certificate is made if there was one.', fields: [{ key: 'cert', label: 'Certification Date', type: 'date', value: c.certDate, required: true }, { key: 'exp', label: 'Valid Through', type: 'date', value: c.expiry, required: true }, { key: 'reason', label: 'Reason', type: 'textarea', required: true }], button: 'Save',
           onsave: function (v) {
             var was = { cert: c.certDate, exp: c.expiry }, memo = {};   /* only the dates changed here (November 5, 2026) */
             return saveCycle(c.id, function (x) {
@@ -1315,7 +1337,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     if (sent.length) { sect('Emails Sent', sent.length, null).forEach(function (x) { if (x) P.appendChild(x); }); P.appendChild(h('div', { class: 'card' }, h('div', { class: 'cbody', style: 'padding-top:4px' }, h('ul', { class: 'histl', style: 'border-top:0' }, sent.map(function (d) { return h('li', null, h('span', { text: longDate(easternDate(d.sentAt)) }), h('div', { text: d.subject + ' \u2192 ' + d.sentTo })); }))))); }
   }
   function addByHand(host) {
-    ask(host, { intro: 'For an application or renewal that came in some other way (by email, for instance). It goes on the to-do for review like any other.', fields: [
+    ask(host, { intro: 'Use this for an application or renewal that came in some other way, such as by email. It waits for review like any other.', fields: [
       { key: 'program', label: 'Program', type: 'select', options: [['CMSP', 'CMSP'], ['AMSP', 'AMSP']], required: true },
       { key: 'kind', label: 'Kind', type: 'select', options: [['renewal', 'Renewal'], ['new', 'New application']], required: true },
       { key: 'on', label: 'Received On', type: 'date', value: today(), required: true },
@@ -1331,7 +1353,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
             reference: v.program === 'CMSP' && v.kind === 'new' ? { received: null } : undefined, bootCamp: v.program === 'AMSP' && v.kind === 'new' ? { proof: 0 } : undefined,
             flags: v.kind === 'renewal' ? ['Added by hand: enter the activity in the record before verifying, or verify on the evidence you have.'] : [],
             history: [{ at: new Date().toISOString(), by: me.name, what: 'Added by hand.' + (v.note ? ' ' + v.note : '') }] };
-        }).then(function () { toast('Added. It is on the to-do.'); render(); });
+        }).then(function () { toast('Added. It’s waiting for review.'); render(); });
       } });
   }
   function download(c) {
@@ -1407,24 +1429,56 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     try { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); }
     if (target && el.id === target) { el.classList.remove('pk-flash'); void el.offsetWidth; el.classList.add('pk-flash'); }
   }
+  /* the four company types, in this fixed order and colour (MISMO chart palette, dark slots) */
+  var TYPES = [['Lenders', '#3987e5'], ['Vendors', '#d95926'], ['Government', '#199e70'], ['Other', '#7a9db4']];
+  function pctRound(counts) {   /* largest remainder, so the percents add to 100 */
+    var tot = counts.reduce(function (a, b) { return a + b; }, 0); if (!tot) return counts.map(function () { return 0; });
+    var raw = counts.map(function (n) { return n * 100 / tot; }), fl = raw.map(Math.floor), left = 100 - fl.reduce(function (a, b) { return a + b; }, 0);
+    raw.map(function (r, i) { return [r - fl[i], i]; }).sort(function (a, b) { return b[0] - a[0] || a[1] - b[1]; }).slice(0, left).forEach(function (x) { fl[x[1]]++; });
+    return fl;
+  }
+  function companyPie(pr) {
+    var D = (TYPEDATA && TYPEDATA.programs && TYPEDATA.programs[pr]) || null, wrap = h('div', { class: 'tqh-pie' }, h('div', { class: 'tqh-pt', text: pr + 's' }));
+    if (!D) { wrap.appendChild(h('div', { class: 'tqh-note', text: 'Not read yet. It updates every morning.' })); return wrap; }
+    var counts = TYPES.map(function (t) { return +D[t[0]] || 0; }), tot = counts.reduce(function (a, b) { return a + b; }, 0), pc = pctRound(counts), NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '-52 -52 104 104'); svg.setAttribute('class', 'tqh-svg'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', pr + 's by company type');
+    var a0 = -Math.PI / 2;
+    counts.forEach(function (n, i) {
+      if (!n || !tot) return;
+      var el, a1 = a0 + n / tot * 2 * Math.PI, title = document.createElementNS(NS, 'title'); title.textContent = TYPES[i][0] + ': ' + n + ' of ' + tot + ' (' + pc[i] + '%)';
+      if (n === tot) { el = document.createElementNS(NS, 'circle'); el.setAttribute('r', '48'); }
+      else { el = document.createElementNS(NS, 'path'); el.setAttribute('d', 'M0 0 L' + (48 * Math.cos(a0)).toFixed(2) + ' ' + (48 * Math.sin(a0)).toFixed(2) + ' A48 48 0 ' + (a1 - a0 > Math.PI ? 1 : 0) + ' 1 ' + (48 * Math.cos(a1)).toFixed(2) + ' ' + (48 * Math.sin(a1)).toFixed(2) + ' Z'); }
+      el.setAttribute('fill', TYPES[i][1]); el.setAttribute('stroke', '#173f5c'); el.setAttribute('stroke-width', '2'); el.appendChild(title); svg.appendChild(el); a0 = a1;
+    });
+    wrap.appendChild(svg);
+    wrap.appendChild(h('ul', { class: 'tqh-leg' }, TYPES.map(function (t, i) { return h('li', { title: t[0] + ': ' + counts[i] + ' of ' + tot + ' (' + pc[i] + '%)' }, h('i', { style: 'background:' + t[1] }), h('span', { text: t[0] }), h('b', { text: String(counts[i]) }), h('small', { text: pc[i] + '%' })); })));
+    return wrap;
+  }
   function renderHero() {
     var H = $('hero'); H.textContent = '';
     var live = CFG.live || {}, tp = tplStats(), items = todoItems(), say;
     if (!live.emails && !tp.total) say = 'No email wording is on record yet, so nothing is emailed to applicants or holders.';
     else if (!live.emails) say = tp.left ? 'Nothing is emailed to applicants or holders yet: approve the email wording, then set the switch-over date to turn emails and renewal reminders on.' : 'All the email wording is approved: the last step is setting the switch-over date that turns emails and renewal reminders on.';
     else if (!live.reminders) say = 'Emails are on. Renewal reminders start once their switch-over date is set.';
-    else say = items.length ? 'Start with ' + items[0].name + ': ' + items[0].what + '.' : 'Nothing is waiting on you. Certificates, emails and renewal reminders go out on their own.';
+    else say = items.length ? 'Start with ' + items[0].name + ': ' + items[0].what + '.' : 'Nothing is waiting on you. Certificates, emails, and renewal reminders go out on their own.';
     var acts = h('div', { class: 'pk-acts' });
     if (!live.emails || tp.left) acts.appendChild(h('button', { class: 'hbtn solid', type: 'button', text: 'Review the Email Wording →', onclick: function () { go('emails', tp.first || EMAILSEL); } }));
     acts.appendChild(h('button', { class: 'hbtn' + (live.emails && !tp.left ? ' solid' : ''), type: 'button', text: 'Open In Progress →', onclick: function () { go('todo', 'all'); } }));
     acts.appendChild(h('a', { class: 'hbtn cms', href: '/cms/', text: 'Open the Certification Management System' }));
     if (PROG === 'CMSP') { acts.appendChild(tourButton('cmsp-new', 'Tour: New CMSP')); acts.appendChild(tourButton('cmsp-renewal', 'Tour: CMSP Renewal')); }
     else { acts.appendChild(tourButton('new', 'Tour: New AMSP')); acts.appendChild(tourButton('renewal', 'Tour: AMSP Renewal')); }
-    var side = h('div', { class: 'tqh-needs' }, h('div', { class: 'tqh-nh' }, 'Waiting on You', h('span', { text: items.length ? plural(items.length, 'item') : '' })));
-    if (!items.length) side.appendChild(h('div', { class: 'tqh-nempty', text: 'Nothing waiting. New applications, renewals and references appear here as they arrive.' }));
-    items.slice(0, 5).forEach(function (it) { side.appendChild(h('button', { class: 'tqh-need', type: 'button', style: '--k:' + it.k, onclick: function () { go('todo', it.f, it.id); } }, h('span', { text: it.lab }), h('b', { text: it.name }))); });
-    if (items.length > 5) side.appendChild(h('button', { class: 'tqh-all', type: 'button', text: 'All ' + items.length + ' in Progress →', onclick: function () { go('todo', 'all'); } }));
-    H.appendChild(h('div', { class: 'tqh' }, h('div', { class: 'tqh-hi' }, h('div', { class: 'tqh-eb', text: heroDate() }), h('h1', { text: 'CMSP & AMSP' }), h('p', { text: say }), acts), side));
+    /* CN-604 (Perry, Dec 16, 2026): counts under the buttons, and two pies of active holders by company type */
+    var cnt = { CMSP: counted(curList('CMSP')), AMSP: counted(curList('AMSP')) }, who = {};
+    ['CMSP', 'AMSP'].forEach(function (pr) { curList(pr).forEach(function (c) { if (!isTest(c)) who[c.person] = 1; }); });
+    var tiles = h('div', { class: 'tqh-cnt' }, [['Active CMSPs', cnt.CMSP, ''], ['Active AMSPs', cnt.AMSP, ''], ['Total Active', cnt.CMSP + cnt.AMSP, 'held by ' + Object.keys(who).length + ' people']].map(function (t) {
+      return h('div', { class: 'tqh-ct', title: t[2] || null }, h('b', { text: String(t[1]) }), h('span', { text: t[0] }));
+    }));
+    var side = h('div', { class: 'tqh-needs' }, h('div', { class: 'tqh-nh', text: 'Active Holders by Company Type' }));
+    var pies = h('div', { class: 'tqh-pies' });
+    ['CMSP', 'AMSP'].forEach(function (pr) { pies.appendChild(companyPie(pr)); });
+    side.appendChild(pies);
+    side.appendChild(h('div', { class: 'tqh-note', text: 'Company type from Member 360. Other: GSEs and companies not on record.' }));
+    H.appendChild(h('div', { class: 'tqh' }, h('div', { class: 'tqh-hi' }, h('div', { class: 'tqh-eb', text: heroDate() }), h('h1', { text: 'CMSP & AMSP' }), h('p', { text: say }), acts, tiles), side));
   }
   function tile(t) {
     return h(t.go ? 'button' : 'div', { class: 'tqt' + (t.on ? ' on' : ''), type: t.go ? 'button' : null, style: '--k:' + t.k, onclick: t.go || null, title: t.title || null },
@@ -1461,7 +1515,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     var review = open.filter(function (c) { return c.status === 'InReview'; }), waiting = open.filter(function (c) { return c.status === 'Verified'; });
     waiting.sort(function (a, b) { return (ready(b) ? 1 : 0) - (ready(a) ? 1 : 0); });
     var refs = unmatchedRefs(), dupes = dupeLeads();
-    if (!open.length && !refs.length && !dupes.length) { V.appendChild(h('div', { class: 'empty' }, h('b', { text: 'Nothing to do.' }), 'New applications, renewals and references appear here as they arrive, and the program owner is emailed.')); return; }
+    if (!open.length && !refs.length && !dupes.length) { V.appendChild(h('div', { class: 'empty' }, h('b', { text: 'Nothing to do.' }), 'New applications, renewals, and references appear here as they arrive, and the program owner is emailed.')); return; }
     var groups = [['review', 'To Review', review.length], ['waiting', 'Payment or Exam', waiting.length], ['refs', 'References', refs.length], ['dupes', 'Same Person?', dupes.length]].filter(function (g) { return g[2]; });
     if (TODOF !== 'all' && !groups.some(function (g) { return g[0] === TODOF; })) TODOF = 'all';
     V.appendChild(fbar([['all', 'All', review.length + waiting.length + refs.length + dupes.length]].concat(groups), TODOF, function (k) { TODOF = k; render(); }));
@@ -1495,7 +1549,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       var ids = Object.keys(ps).filter(F[PEOPLEF]).filter(function (k) { var p = ps[k]; return !Q || norm(fullName(p) + ' ' + p.company + ' ' + p.email + ' ' + (p.formerEmails || []).join(' ')).indexOf(Q) >= 0; })
         .sort(function (a, b) { return (ps[a].last || '').localeCompare(ps[b].last || '') || (ps[a].first || '').localeCompare(ps[b].first || ''); });
       cnt.textContent = ids.length + ' of ' + Object.keys(ps).length + ' people' + (ids.length > 400 ? ' (the first 400 shown; search to narrow)' : '');
-      if (!ids.length) { host.appendChild(h('div', { class: 'empty' }, h('b', { text: 'No one matches.' }), 'Try part of the name, the company or the email address.')); return; }
+      if (!ids.length) { host.appendChild(h('div', { class: 'empty' }, h('b', { text: 'No one matches.' }), 'Try part of the name, the company, or the email address.')); return; }
       var grid = h('div', { class: 'pgrid' });
       ids.slice(0, 400).forEach(function (k) {
         var p = ps[k], cs = cur[k];
@@ -1516,8 +1570,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     if (RENF === 'lapsed' && !lapsed.length && soon.length) RENF = 'soon';
     var q = h('input', { class: 'search', type: 'search', placeholder: 'Search by name or company', value: RENQ, 'aria-label': 'Search renewals' }), cnt = h('span', { class: 'cntl' });
     V.appendChild(h('div', { class: 'tool' }, fbar([['soon', 'Expiring in the Next 90 Days', soon.length], ['lapsed', 'Lapsed or Expired', lapsed.length]], RENF, function (k) { RENF = k; render(); }), q, cnt));
-    var b = RENF === 'soon' ? block('sec-soon', 'Expiring in the Next 90 Days', soon.length, 'Soonest first. ' + (CFG.live && CFG.live.reminders ? 'Reminders go out on their own at 60, 45, 30, 15 and 5 days and on the day, and stop once a renewal is submitted.' : 'Renewal reminders are not switched on here yet; once they are, they go out on their own at 60, 45, 30, 15 and 5 days and on the day.'), null, '#e0a83c')
-      : block('sec-lapsed', 'Lapsed or Expired', lapsed.length, 'Most recent first. A lapsed CMSP or AMSP renews through the normal renewal form; there is no grace period or retake.', null, '#b3372c');
+    var b = RENF === 'soon' ? block('sec-soon', 'Expiring in the Next 90 Days', soon.length, 'Soonest first. ' + (CFG.live && CFG.live.reminders ? 'Reminders go out on their own 60, 45, 30, 15, and 5 days before, and on the day. They stop once a renewal is submitted.' : 'Renewal reminders aren’t switched on here yet. Once they are, they go out on their own 60, 45, 30, 15, and 5 days before, and on the day.'), null, '#e0a83c')
+      : block('sec-lapsed', 'Lapsed or Expired', lapsed.length, 'Most recent first. A lapsed CMSP or AMSP renews through the normal renewal form, with no grace period or retake.', null, '#b3372c');
     var host = h('div', { class: 'rlist' }); b.appendChild(host); V.appendChild(b);
     function paint() {
       host.textContent = '';
@@ -1564,7 +1618,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         h('span', { class: 'rrm', text: who.length ? who.join('; ') : 'None used yet' })));
     });
     b.appendChild(host);
-    b.appendChild(h('div', { class: 'small', style: 'margin-top:10px', text: 'Corporate members (1 a year each) are listed once they have used theirs. Comps used earlier this year, before these records moved here, are counted too.' }));
+    b.appendChild(h('div', { class: 'small', style: 'margin-top:10px', text: 'Corporate members (one a year each) are listed once they have used theirs. Comps used earlier this year, before these records moved here, are counted too.' }));
     V.appendChild(b);
   }
   function viewEmails(V) {
@@ -1573,18 +1627,18 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     var isOk = function (t) { var e = edits[t.id] || {}; return e.approved != null ? e.approved : t.approved; };
     V.appendChild(h('div', { class: 'estat' + (live.emails ? ' on' : '') }, h('b', { text: live.emails ? 'Emails are on' + (live.emailsFrom ? ' (from ' + longDate(live.emailsFrom) + ')' : '') + '.' : 'Emails are off.' }),
       h('span', { text: live.reminders ? 'Renewal reminders are on' + (live.remindersFrom ? ' (from ' + longDate(live.remindersFrom) + ')' : '') + '.' : 'Renewal reminders are still sent the earlier way until the switch-over.' }),
-      h('span', { class: 'hint', text: 'Once emails are on, wording that is not approved goes to certifications@mismo.org marked Held for Review instead of to the person. Placeholders in {{double braces}} are filled in for each person. Emails go out right away, a minute or two after the click or the submission; only renewal reminders wait for MISMO business hours (9:00 to 5:00 Eastern, working days).' })));
+      h('span', { class: 'hint', text: 'Once emails are on, wording that is not approved goes to certifications@mismo.org marked Held for Review instead of to the person. Placeholders in {{double braces}} are filled in for each person. Emails go out a minute or two after the click or the submission. Only renewal reminders wait for MISMO business hours, 9:00 AM to 5:00 PM ET on business days.' })));
     if (!T.length) { V.appendChild(h('div', { class: 'empty', text: 'No email wording on record.' })); return; }
     if (!T.some(function (t) { return t.id === EMAILSEL; })) EMAILSEL = (T.filter(function (t) { return !t.internalOnly && !isOk(t); })[0] || T[0]).id;
-    var idx = h('nav', { class: 'eidx', 'aria-label': 'Email wording' });
+    var idx = h('nav', { class: 'eidx', 'aria-label': 'Email Wording' });
     [['To Applicants and Holders', T.filter(function (t) { return !t.internalOnly; })], ['To MISMO Staff', T.filter(function (t) { return t.internalOnly; })]].forEach(function (g) {
       if (!g[1].length) return;
       idx.appendChild(h('h4', { text: g[0] }));
-      g[1].forEach(function (t) { var ok = isOk(t); idx.appendChild(h('button', { class: 'eix' + (t.id === EMAILSEL ? ' on' : ''), type: 'button', title: t.internalOnly ? 'To MISMO staff' : (ok ? 'Approved' : 'Not yet approved'), onclick: function () { EMAILSEL = t.id; render(); var el = $('tpl-' + t.id); if (el && window.innerWidth <= 820) try { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (x) {} } }, h('span', { text: title(t) }), h('span', { class: 'dot' + (t.internalOnly ? ' off' : ok ? ' ok' : '') }))); });
+      g[1].forEach(function (t) { var ok = isOk(t); idx.appendChild(h('button', { class: 'eix' + (t.id === EMAILSEL ? ' on' : ''), type: 'button', title: t.internalOnly ? 'To MISMO staff' : (ok ? 'Approved' : 'Not Yet Approved'), onclick: function () { EMAILSEL = t.id; render(); var el = $('tpl-' + t.id); if (el && window.innerWidth <= 820) try { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (x) {} } }, h('span', { text: title(t) }), h('span', { class: 'dot' + (t.internalOnly ? ' off' : ok ? ' ok' : '') }))); });
     });
     var t = T.filter(function (x) { return x.id === EMAILSEL; })[0], e = edits[t.id] || {}, approved = isOk(t);
     var card = h('div', { class: 'card' + (t.internalOnly ? '' : approved ? ' ready' : ' flagged'), id: 'tpl-' + t.id });
-    card.appendChild(h('div', { class: 'chead' }, h('div', null, h('h3', { text: title(t) }), h('div', { class: 'what', text: t.internalOnly ? 'Goes to MISMO staff only, so it needs no approval.' : (approved ? 'Approved' + (e.by && e.approved ? ' by ' + e.by + (e.at ? ', ' + longDate(easternDate(e.at)) : '') : '') + '.' : 'Not yet approved.') + (e.editedBy ? ' Wording last edited by ' + e.editedBy + (e.editedAt ? ', ' + longDate(easternDate(e.editedAt)) : '') + '.' : '') })),
+    card.appendChild(h('div', { class: 'chead' }, h('div', null, h('h3', { text: title(t) }), h('div', { class: 'what', text: t.internalOnly ? 'Goes to MISMO staff only, so it needs no approval.' : (approved ? 'Approved' + (e.by && e.approved ? ' by ' + e.by + (e.at ? ', ' + longDate(easternDate(e.at)) : '') : '') + '.' : 'Not Yet Approved.') + (e.editedBy ? ' Wording last edited by ' + e.editedBy + (e.editedAt ? ', ' + longDate(easternDate(e.editedAt)) : '') + '.' : '') })),
       h('div', { class: 'right' }, t.internalOnly ? h('span', { class: 'chip off', text: 'To MISMO' }) : null, t.internalOnly ? null : h('span', { class: 'chip ' + (approved ? 'good' : 'warn'), text: approved ? 'Approved' : 'Not Yet Approved' }))));
     var b = h('div', { class: 'cbody' });
     b.appendChild(h('div', { class: 'lab', text: 'Subject' })); b.appendChild(h('div', { class: 'preview', text: e.subject || t.subject }));
@@ -1653,20 +1707,20 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     var ren = c.kind === 'renewal', cmspNew = c.program === 'CMSP' && !ren;
     if (c.certDate) return { key: 'certify', label: 'Certificate on Its Way', who: 'Automatic', mine: false, note: 'Certified ' + shortDate(c.certDate) + '. The email with the certificate goes out within a few minutes.' };
     if (c.status === 'InReview') {
-      if (cmspNew && !(c.reference && c.reference.received)) return { key: 'reference', label: 'Reference', who: 'Their reference', mine: false, note: 'Applied ' + shortDate(c.submittedAt) + '. The reference form has not come in yet.' };
-      return { key: 'verify', label: 'Verify', who: 'MISMO', mine: true, note: (ren ? 'Renewal submitted ' : 'Applied ') + shortDate(c.submittedAt) + '. Check the points' + (cmspNew ? ' and the reference' : (c.program === 'AMSP' && !ren ? ' and the Boot Camp pass' : '')) + ', then verify.' };
+      if (cmspNew && !(c.reference && c.reference.received)) return { key: 'reference', label: 'Reference', who: 'Their Reference', mine: false, note: 'Applied ' + shortDate(c.submittedAt) + '. The reference form has not come in yet.' };
+      return { key: 'verify', label: 'Verify', who: 'MISMO', mine: true, note: (ren ? 'Renewal submitted ' : 'Applied ') + shortDate(c.submittedAt) + '. ' + (c.program === 'AMSP' && !ren ? 'Check the Boot Camp pass' : 'Check the points' + (cmspNew ? ' and the reference' : '')) + ', then verify.' };
     }
     var ver = c.verified && c.verified.on ? 'Verified ' + shortDate(c.verified.on) + '. ' : '';
-    if (!feesSettled(c)) return { key: 'pay', label: ren ? 'Fee or Comp' : 'Payment or Comp', who: 'Applicant', mine: false, note: ver + 'Waiting on the ' + (ren ? 'renewal fee' : 'enrollment fee' + (cmspNew ? ' and exam fee' : '')) + '.' };
+    if (!feesSettled(c)) return { key: 'pay', label: ren ? 'Fee or Comp' : 'Payment or Comp', who: 'Applicant', mine: false, note: ver + 'Waiting on the ' + (ren ? 'renewal fee' : cmspNew ? 'enrollment and exam fees' : 'enrollment fee') + '.' };
     /* buying the exam in the MBA store opens it in TopClass on its own, and a comp comes with the code to enroll at $0,
        so once the fees are in it's theirs (Perry, Dec 8, 2026: there is no Open Exam Access step for MISMO) */
-    if (cmspNew && !(c.exam && c.exam.passedOn)) return { key: 'exam', label: 'Take the Exam', who: 'Applicant', mine: false, note: ver + (c.exam && c.exam.accessFrom ? 'Exam access opened ' + shortDate(c.exam.accessFrom) + '.' : c.comp ? 'A comp covers the fees; they enroll in the exam with the comp code.' : 'Fees are in; buying the exam opened it in TopClass.') };
+    if (cmspNew && !(c.exam && c.exam.passedOn)) return { key: 'exam', label: 'Take the Exam', who: 'Applicant', mine: false, note: ver + (c.exam && c.exam.accessFrom ? 'Exam access opened ' + shortDate(c.exam.accessFrom) + '.' : c.comp ? 'A comp covers the fees; they enroll in the exam with the comp code.' : 'The fees are in, and buying the exam opened it in TopClass.') };
     return { key: 'certify', label: 'Certify and Send Certificate', who: 'MISMO', mine: true, note: 'Everything is in. Certify to send the certificate.' };
   }
   function laneDefs(pr) {
     var ren = ['Renewals', 'renewal', [['verify', 'Verify', 'MISMO'], ['pay', 'Fee or Comp', 'Applicant'], ['certify', 'Certify and Send Certificate', 'MISMO']]];
     return pr === 'CMSP'
-      ? [['New CMSPs', 'new', [['reference', 'Reference', 'Their reference'], ['verify', 'Verify', 'MISMO'], ['pay', 'Payment or Comp', 'Applicant'], ['exam', 'Take the Exam', 'Applicant'], ['certify', 'Certify and Send Certificate', 'MISMO']]], ren]
+      ? [['New CMSPs', 'new', [['reference', 'Reference', 'Their Reference'], ['verify', 'Verify', 'MISMO'], ['pay', 'Payment or Comp', 'Applicant'], ['exam', 'Take the Exam', 'Applicant'], ['certify', 'Certify and Send Certificate', 'MISMO']]], ren]
       : [['New AMSPs', 'new', [['verify', 'Verify', 'MISMO'], ['pay', 'Payment or Comp', 'Applicant'], ['certify', 'Certify and Send Certificate', 'MISMO']]], ren];
   }
   function tg(text, kind) { return h('span', { class: 'tg' + (kind ? ' ' + kind : ''), text: text }); }
@@ -1814,7 +1868,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   function viewCurrent(V) {
     var cur = curList(PROG).filter(matches);
     listTools(V, cur, function () { return cur.map(function (c) { return { c: c, list: 'Current', status: renewing(c) ? 'Active, Renewal in Progress' : 'Active' }; }); }, PROG + ' Current ' + today() + '.csv');
-    V.appendChild(listTable([grpRow('Current', counted(cur), 'Soonest to expire first; flagged inside 30 days; the same date goes by last name')].concat(cur.map(function (c) { return curRow(c, false); }))));
+    V.appendChild(listTable([grpRow('Current', counted(cur), 'Soonest to expire first, flagged inside 30 days. Matching dates go by last name.')].concat(cur.map(function (c) { return curRow(c, false); }))));
   }
   function viewExpired(V) {
     var exp = expList(PROG).filter(matches);
@@ -1836,7 +1890,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       });
       lanes.appendChild(h('div', { class: 'lanegrp' }, h('div', { class: 'lanet' }, h('b', { text: L[0] })), row));
     });
-    lanes.appendChild(h('div', { class: 'small', text: STEPF ? 'Showing one step. Click it again to show every step.' : 'Each box is a step in the path the website shows applicants. Click one to list only the people at that step. Nobody leaves In Progress until their certificate has gone out.' }));
+    lanes.appendChild(h('div', { class: 'small', text: STEPF ? 'Showing one step. Click it again to show every step.' : 'Each box is a step applicants see on the website. Click one to list only the people at that step.' }));
     V.appendChild(lanes);
     var shown = list.filter(function (c) { return !STEPF || STEPF === (c.kind === 'renewal' ? 'renewal' : 'new') + '|' + stepOf(c).key; }).sort(function (a, b) { return String(a.submittedAt || '').localeCompare(String(b.submittedAt || '')); });
     var mine = shown.filter(function (c) { return stepOf(c).mine; }), theirs = shown.filter(function (c) { return !stepOf(c).mine; });
@@ -1855,17 +1909,52 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       return h('span', { class: 'pjr' }, h('span', { class: 'pjb', 'aria-hidden': 'true' }, (L ? L[2] : []).map(function (x, i) { return h('i', { class: i < at ? 'past' : i === at ? (st.mine ? 'now mine' : 'now') : '' }); })),
         h('span', { class: 'pjl', text: (at >= 0 ? 'Step ' + (at + 1) + ': ' : '') + (L && at >= 0 ? L[2][at][1] : st.label) }));
     }
-    /* at a glance, before opening: how many flags the points check raised, or that it all matched MISMO's records */
+    /* CN-604 (Perry, Dec 16, 2026): what a person has to check before clicking Verify, one line each; the same lines are
+       in How It Works, Manual Review. Points, then the application, then fees. */
+    function manualReview(c) {
+      var out = [], ren = c.kind === 'renewal', cmspNew = c.program === 'CMSP' && !ren, amspNew = c.program === 'AMSP' && !ren;
+      var ck = c.check || null, flags = (c.flags || []).concat((ck && ck.flags) || []), rule = ((CFG.programs[c.program] || {})[ren ? 'renewal' : 'new']) || {};
+      var has = function (re) { return flags.some(function (f) { return re.test(f); }); };
+      var pointsApply = !amspNew && (rule.total != null || rule.participation != null);
+      if (pointsApply) {
+        if (!ck) out.push('Points not checked yet');
+        else {
+          var nIt = (ck.items || []).filter(function (x) { return x.status === 'hand' || x.status === 'more'; }).length;
+          if (nIt) out.push(nIt + (nIt === 1 ? ' activity' : ' activities') + ' not in MISMO\u2019s records');
+          if (!ck.records) out.push('No records under their email');
+          if (has(/over the line/)) out.push('Needed to reach ' + rule.total + ' points');
+          var sc = score(c, CFG, easternDate(c.submittedAt || new Date().toISOString()));
+          if (!sc.ok) out.push('Short of the points needed');
+          var old = (ck.items || []).filter(function (x) { return x.status === 'too old'; }).length;
+          if (old) out.push(old + (old === 1 ? ' activity' : ' activities') + ' older than 24 months');
+          if (has(/claimed: |years claimed/)) out.push('More than 24 months can hold');
+          if (has(/^Listed twice/)) out.push('Same activity listed twice');
+        }
+      }
+      if (amspNew) out.push(c.bootCamp && c.bootCamp.proof || (c.attachments || []).length ? 'Boot Camp exam result' : 'Boot Camp exam result: none attached');
+      if (cmspNew && c.reference && c.reference.received) out.push('Leadership Team reference');
+      if (has(/by name only/)) out.push('Matched by name only');
+      if (has(/Several people already on record/)) out.push('Several people with this name');
+      if (has(/no earlier certification|no earlier /i)) out.push('No earlier certification found');
+      if (has(/does not recognize/)) out.push('Activity not recognized');
+      var f = c.fees || {}, m = c.comp ? null : memberFor(personOf(c)), said = /^y/i.test(String(c.championAsk || ''));
+      if (Object.keys(f).some(function (k) { return f[k] && f[k].status === 'claimed'; })) out.push('Says the fee is paid: check Aptify');
+      if (HELD.some(function (x) { return (x.cycles || []).indexOf(c.id) >= 0; })) out.push('Payment in MISMO Money to confirm');
+      if (c.member === true && !m && !c.memberMatch && !c.comp) out.push('Member rate, but company not on the member list');
+      if ((m && m.sharedDomain) || (c.memberMatch && c.memberMatch.sharedDomain)) out.push('Comp company from a shared email domain');
+      if (said && !m && !c.comp) out.push('Asked for a comp, but company not matched');
+      return out;
+    }
+    /* at a glance, before opening: that the points check matched MISMO's records (a program with points to check only) */
     function rowTag(c) {
       if (c.verified || c.certDate) return null;
-      var n = (c.flags || []).length + ((c.check && c.check.flags) || []).length;
-      if (n) return tg(n + (n === 1 ? ' Flag' : ' Flags'), 'warn');
-      if (c.check && c.check.clean) return tg('Matches Records', 'good');
+      var rl = ((CFG.programs[c.program] || {})[c.kind === 'renewal' ? 'renewal' : 'new']) || {};
+      if (c.check && c.check.clean && !(c.program === 'AMSP' && c.kind !== 'renewal') && (rl.total != null || rl.participation != null)) return tg('Points Match Records', 'good');
       return null;
     }
-    function rows(list) {
+    function rows(list, review) {
       var box = h('div', { class: 'prows' });
-      box.appendChild(h('div', { class: 'prow-h', 'aria-hidden': 'true' }, h('span', { text: 'Name' }), h('span', { text: 'Program' }), h('span', { text: 'Journey' }), h('span', { text: 'What Happens Next' }), h('span', { text: 'Submitted' }), h('span')));
+      box.appendChild(h('div', { class: 'prow-h', 'aria-hidden': 'true' }, h('span', { text: 'Name' }), h('span', { text: 'Program' }), h('span', { text: 'Step' }), h('span', { text: review ? 'Manual Review' : 'Manual Review (see the board on the left)' }), h('span', { text: 'Submitted' }), h('span')));
       list.forEach(function (c) {
         var open = !!(OPENROW[c.id] || c.tour), st = stepOf(c), sub = h('div', { class: 'prow-card', hidden: !open });
         if (open) sub.appendChild(card(c));
@@ -1877,7 +1966,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
           h('span', { class: 'pn' }, h('b', { text: nameOf(c) }), h('small', { text: (personOf(c).company || (c.contact || {}).company || '') }), isTest(c) ? tg(c.tour ? 'Sample' : 'Test', 'test') : null),
           h('span', { class: 'pp', text: c.kind === 'renewal' ? c.program + ' Renewal' : 'New ' + c.program }),
           journey(c),
-          h('span', { class: 'px' + (st.mine ? ' mine' : '') }, h('span', { text: String(st.note || '').replace(/^(Applied|Renewal submitted|Submitted) [A-Z][a-z]+ \d{1,2}, \d{4}\.\s*/, '') }), rowTag(c)),
+          review ? h('span', { class: 'px' }, (function () { var ls = manualReview(c); return ls.length ? ls.map(function (t) { return h('span', { class: 'mr', text: t }); }) : [h('span', { class: 'mr none', text: 'None' })]; })(), rowTag(c))
+            : h('span', { class: 'px' }, h('span', { text: String(st.note || '').replace(/^(Applied|Renewal submitted|Submitted) [A-Z][a-z]+ \d{1,2}, \d{4}\.\s*/, '') }), rowTag(c)),
           h('span', { class: 'ps', text: c.submittedAt ? shortDate(easternDate(c.submittedAt)) : '' }),
           h('span', { class: 'pc', 'aria-hidden': 'true', text: '\u203a' }));
         box.appendChild(btn); box.appendChild(sub);
@@ -1886,8 +1976,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     }
     if (!shown.length) V.appendChild(h('div', { class: 'empty' }, h('b', { text: STEPF ? 'No one is at that step.' : 'Nothing in progress.' }), STEPF ? '' : 'New ' + PROG + ' applications and renewals appear here as they arrive, and the program owner is emailed.'));
     var b;
-    if (mine.length) { b = block('sec-mine', 'MISMO’s Move', mine.length, 'Ready for staff now. Click a row to open it.', 'warm', '#e0a83c'); b.appendChild(rows(mine)); V.appendChild(b); }
-    if (theirs.length) { b = block('sec-theirs', 'Waiting on Them', theirs.length, 'Nothing for staff until they act; the system emails them at each step. Click a row to open it.', null, '#74bfeb'); b.appendChild(rows(theirs)); V.appendChild(b); }
+    if (mine.length) { b = block('sec-mine', 'MISMO’s Move', mine.length, '', 'warm', '#e0a83c'); b.appendChild(rows(mine, true)); V.appendChild(b); }
+    if (theirs.length) { b = block('sec-theirs', 'Waiting on Them', theirs.length, 'The system emails them at each step.', null, '#74bfeb'); b.appendChild(rows(theirs)); V.appendChild(b); }
     if (PROG === 'CMSP') { var refs = unmatchedRefs(); if (refs.length) { b = block('sec-refs', 'References With No Application Matched', refs.length, 'Join each one to the right CMSP application.', null, '#e87ba4'); refs.forEach(function (r) { b.appendChild(refCard(r)); }); V.appendChild(b); } }
     var dupes = dupeLeads(); if (dupes.length) { b = block('sec-dupes', 'Possibly the Same Person', dupes.length, 'Combine the two records into one person, or keep them apart.', null, '#b79cf0'); dupes.forEach(function (k) { b.appendChild(dupeCard(k)); }); V.appendChild(b); }
   }
@@ -1901,13 +1991,13 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         h('div', null, h('small', { text: open ? 'Next Presentation' : 'Last List' }), h('b', { text: win.start ? win.name : 'Next Summit' }), h('span', { text: win.presented ? (open ? 'Tuesday, ' : 'Presented Tuesday, ') + longDate(win.presented) + (win.place ? ' · ' + win.place : '') : 'Its date is not on record yet.' })),
         h('div', null, h('small', { text: 'New CMSPs' }), h('b', { text: String(real.length) }), h('span', { text: 'Since ' + longDate(win.from) })),
         h('div', null, h('small', { text: open ? 'List Closes' : 'List Closed' }), h('b', { text: win.to ? shortDate(win.to) + ', 11:59 PM' : 'When the date is set' }), open && left != null ? tg('Open: ' + plural(left, 'Day') + ' Left', 'info') : (open ? null : tg('Closed', ''))));
-      var sec = h('div', { class: 'tsec' }, head, h('p', { class: 'sect-s', text: 'Everyone newly certified as a CMSP from ' + longDate(win.from) + (win.to ? ' through ' + longDate(win.to) + ' at 11:59 PM Eastern.' : ' on, until the next Summit date is set.') + (open ? ' Until the list closes, they carry a Summit tag in the CMSP lists.' : '') }));
+      var sec = h('div', { class: 'tsec' }, head, h('p', { class: 'sect-s', text: 'Everyone newly certified as a CMSP from ' + longDate(win.from) + (win.to ? ' through ' + longDate(win.to) + ' at 11:59 PM ET.' : ' on, until the next Summit date is set.') + (open ? ' Until the list closes, they carry a Summit tag in the CMSP lists.' : '') }));
       sec.appendChild(h('div', { class: 'tool ltool' }, h('span', { class: 'lbtns' },
         h('button', { class: 'btn ghost sm', type: 'button', text: 'Download All Certificates', disabled: !real.some(function (c) { return c.certificate; }), onclick: function () { downloadMany(real, 'Summit Awards ' + (win.start ? win.name : 'Next Summit') + '.zip'); } }),
         h('button', { class: 'btn sm', type: 'button', text: 'Download List for Excel', onclick: function () { excel(ppl.map(function (c) { return { c: c, list: win.start ? win.name : 'Next Summit', status: c.presented ? 'Presented' : 'To Present' }; }), 'Summit Awards ' + (win.start ? win.name : 'Next Summit') + '.csv'); } }))));
       var rows = ppl.map(function (c) {
         var box = h('input', { type: 'checkbox', 'aria-label': 'Presented: ' + nameOf(c), disabled: !canWrite || isTest(c) }); box.checked = !!c.presented;
-        box.addEventListener('change', function () { var on = box.checked; saveCycle(c.id, function (x) { if (on) { x.presented = { summit: win.name, at: new Date().toISOString(), by: me.name }; history(x, 'Presented at the ' + win.name + '.'); } else { delete x.presented; history(x, 'Presented tick taken off.'); } }, on ? 'Marked presented.' : 'Presented tick taken off.'); });
+        box.addEventListener('change', function () { var on = box.checked; saveCycle(c.id, function (x) { if (on) { x.presented = { summit: win.name, at: new Date().toISOString(), by: me.name }; history(x, 'Presented at the ' + win.name + '.'); } else { delete x.presented; history(x, 'Presented check mark removed.'); } }, on ? 'Marked presented.' : 'Presented check mark removed.'); });
         return h('tr', { 'data-cid': c.id }, h('td', { class: 'lck' }), h('td', null, rowName(c)), h('td', null, h('span', { class: 'tgs' }, isTest(c) ? tg((c.tour ? 'Sample' : 'Test') + ', Not Counted', 'test') : tg('New CMSP', 'info'))),
           h('td', { class: 'num' }, shortDate(c.certDate)), h('td', null, h('label', { class: 'pres' }, box, ' Presented')), h('td', { class: 'lact' }, certCell(c)));
       });
@@ -1933,7 +2023,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         ['This tour walks through a new AMSP from application to certificate, using a sample applicant, Jordan Sample.', [['#hero h1']], 'do:new-applied,tab:AMSP|all'],
         ['Nothing in the tour is saved or emailed, and the real records come back when you close it.', [['#hero h1']]]]],
       ['The AMSP Card', [
-        ['Everything starts with the AMSP card. It shows how many AMSPs are in progress, current and expired, and who owns the program.', [['#board .pgc', 1]]]]],
+        ['Everything starts with the AMSP card. It shows how many AMSPs are in progress, current, and expired, and who owns the program.', [['#board .pgc', 1]]]]],
       ['The All Tab', [
         ['The All tab opens first. Anyone in progress is at the top, highlighted in blue, with the step they are at and whose move it is.', [['#view tr.grp', 0], ['tr[data-cid="c-tour-new"]']]],
         ['Below them come current AMSPs, soonest to expire first, and then expired ones.', [['#view tr.grp', 1]]]]],
@@ -1952,8 +2042,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       ['Payment or Comp', [
         ['Now Jordan is at Step 2, Payment or Comp, and their card moves under Waiting on Them.', [['.stp[data-step="new|pay"]'], ['#cy-c-tour-new']], 'do:new-verified,tab:AMSP|progress'],
         ['The Application Verified email gave them a link to pay the enrollment fee on the MBA store. Paying there creates an order in Aptify.', [['#cy-c-tour-new .fees']]],
-        ['The system does not hear from Aptify, so checking it is our step. Click the Payment or Comp box any time to list everyone waiting to pay, then look each one up in Aptify.', [['.stp[data-step="new|pay"]']]],
-        ['When Jordan’s order shows as paid in full, click Record Paid in the Enrollment Fee box.', [['#cy-c-tour-new [data-act="paid"]']]],
+        ['Payments reach the system from Aptify through MISMO Money, about a day later, and are recorded on their own. One it can’t match for sure shows on the card with Record It.', [['.stp[data-step="new|pay"]']]],
+        ['If they paid some other way, click Record Paid in the Enrollment Fee box. (The renewal tours say Renewal Fee.)', [['#cy-c-tour-new [data-act="paid"]']]],
         ['A short form asks for the date paid and the Aptify order number. Clicking Record Paid there is the payment check, and it moves Jordan on.', [['#cy-c-tour-new .ask']], 'click:#cy-c-tour-new [data-act="paid"]'],
         ['If they should have had a comp that was not applied, click Apply a Comp instead.', [['#cy-c-tour-new [data-act="comp"]']]]]],
       ['Certified', [
@@ -1969,7 +2059,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         ['Nothing in the tour is saved or emailed, and the real records come back when you close it.', [['#hero h1']]]]],
       ['Coming Up for Renewal', [
         ['Renewals start in Current. Casey’s AMSP expires in 20 days, so it is flagged.', [['tr[data-cid="c-tour-casey"]']]],
-        ['Reminders go out by themselves at 60, 45, 30, 15 and 5 days before, and on the day, each with a link to the renewal form.', [['tr[data-cid="c-tour-casey"]']]]]],
+        ['Reminders go out by themselves 60, 45, 30, 15, and 5 days before, and on the day, each with a link to the renewal form.', [['tr[data-cid="c-tour-casey"]']]]]],
       ['The Renewal Arrives', [
         ['When Casey renews on the website, the renewal arrives in In Progress, in the Renewals row at Step 1, Verify.', [['.stp[data-step="renewal|verify"]']], 'do:ren-applied,tab:AMSP|progress'],
         ['Casey’s card is under MISMO’s Move.', [['#cy-c-tour-ren']]]]],
@@ -2030,7 +2120,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         ['Until the email has gone, they show here as Certificate on Its Way.', [['#cy-c-tour-cnew']]]]],
       ['Current and the Summit', [
         ['Then Riley moves to Current, and onto the public list of current CMSPs.', [['tr[data-cid="c-tour-cnew"]']], 'do:cn-sent,tab:CMSP|current'],
-        ['New CMSPs are also added to the Summit Awards list for the next Summit, where you tick them off once they are presented.', [['tr[data-cid="c-tour-cnew"]']], 'tab:CMSP|summit'],
+        ['New CMSPs are also added to the Summit Awards list for the next Summit, where you check them off once they are presented.', [['tr[data-cid="c-tour-cnew"]']], 'tab:CMSP|summit'],
         ['That is a new CMSP. Close the tour to go back to the real records.', [['tr[data-cid="c-tour-cnew"]']]]]] ] },
     'cmsp-renewal': { title: 'CMSP Renewal', stops: [
       ['Welcome', [
@@ -2038,7 +2128,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         ['Nothing in the tour is saved or emailed, and the real records come back when you close it.', [['#hero h1']]]]],
       ['Coming Up for Renewal', [
         ['Taylor’s CMSP expires in 20 days, so it is flagged in Current.', [['tr[data-cid="c-tour-taylor"]']]],
-        ['Reminders go out by themselves at 60, 45, 30, 15 and 5 days before, and on the day, each with a link to the renewal form.', [['tr[data-cid="c-tour-taylor"]']]]]],
+        ['Reminders go out by themselves 60, 45, 30, 15, and 5 days before, and on the day, each with a link to the renewal form.', [['tr[data-cid="c-tour-taylor"]']]]]],
       ['The Renewal Arrives', [
         ['When Taylor renews on the website, the renewal arrives in In Progress, in the Renewals row at Step 1, Verify.', [['.stp[data-step="renewal|verify"]']], 'do:cr-applied,tab:CMSP|progress'],
         ['Their card is under MISMO’s Move.', [['#cy-c-tour-cren']]]]],
@@ -2299,36 +2389,62 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       ['CMSP Renewal', '25 points from the last 24 months, at least 15 participation', $$((cf.renewal || {}).member) + ' / ' + $$((cf.renewal || {}).nonMember), 'Verify › Fee or Comp › renewed'],
       ['New AMSP', 'A pass on the MISMO Boot Camp exam (75% or higher)', $$((af.enrollment || {}).member) + ' / ' + $$((af.enrollment || {}).nonMember), 'Verify the Boot Camp Pass › Payment or Comp › certified'],
       ['AMSP Renewal', '10 participation points from the last 24 months', $$((af.renewal || {}).member) + ' / ' + $$((af.renewal || {}).nonMember), 'Verify › Fee or Comp › renewed']];
-    b = block('sec-steps', 'The Steps', null, 'Fees are member / non-member. A Champion comp covers them: it is applied on its own at Verify when the company has one left this year.', null, '#4fc79b');
+    b = block('sec-steps', 'The Steps', null, 'Fees show the member rate, then the non-member rate. A Champion comp covers them and is applied on its own at Verify when the company has one left this year.', null, '#4fc79b');
     b.appendChild(h('div', { class: 'lwrap' }, h('table', { class: 'ltab' }, h('thead', null, h('tr', null, h('th', { text: 'Process' }), h('th', { text: 'Needs' }), h('th', { text: 'Fees' }), h('th', { text: 'Steps' }))),
       h('tbody', null, steps.map(function (r) { return h('tr', null, h('td', null, h('b', { text: r[0] })), h('td', { class: 'small', text: r[1] }), h('td', { class: 'small', text: r[2] }), h('td', { class: 'small', text: r[3] })); })))));
     V.appendChild(b);
     function list(id, title, sub, items, k) { var bb = block(id, title, null, sub, null, k); bb.appendChild(h('ul', { class: 'hlist' }, items.map(function (x) { return h('li', null, h('b', { text: x[0] }), (x[1].charAt(0) === ':' ? '' : ' ') + x[1]); }))); V.appendChild(bb); }
     list('sec-you', 'What You Do Here', 'Everything else follows on its own.', [
-      ['Verify', 'each application and renewal in In Progress: check the points, the reference (new CMSP) or the Boot Camp pass (new AMSP; click the proof file\u2019s name on the card and it opens in a new tab), then Verify. The card also says what they will owe: a Champion comp their company has left this year (applied when you verify), or the fee the verified email will ask for.'],
-      ['Check the Flags', 'on any card the job couldn\u2019t verify on its own. Each activity is marked From Records, More Than Records or Added by Hand, and the card lists what needs a closer look: anything not in MISMO\u2019s records, more than the records show, more than 6 Summits or 24 webinars or 2 years of one workgroup or leadership role in 24 months, a leadership role not on MISMO\u2019s leaders list, the same activity twice, a date after it was sent, hand-added items that get it over the line, or no records at all for the email.'],
-      ['Record Paid', 'once a fee shows as paid in Aptify: applicants pay on the MBA store through the link in their verified email. Once MISMO Money sends CMSP and AMSP payments, a clear match is recorded on its own (a day behind) and anything unclear shows on the card as a Payment in MISMO Money to Confirm, with Record It; until then this check is ours. Click the Payment or Comp box in In Progress to list everyone waiting to pay; Record Paid is in each fee’s box on their card, and asks for the date paid and the Aptify order number. Or Apply a Comp if one was due and was not applied.'],
+      ['Verify', 'each application and renewal in In Progress: Check the points and the reference for a new CMSP, the points for a renewal, or the Boot Camp pass for a new AMSP (click the proof file\u2019s name on the card to open it). Then click Verify. The card also shows what they\u2019ll owe: a Champion comp their company has left this year (applied when you verify), or the fee the verified email will ask for.'],
+      ['Check the Flags', 'on any card the job couldn\u2019t verify on its own. Each activity is marked From Records, More Than Records or Added by Hand. The card lists what needs a closer look, which the Manual Review column also shows. That includes activity not in MISMO\u2019s records, more than 24 months can hold, the same activity listed twice, and hand-added activity that gets it to the points needed.'],
+      ['Record Paid', 'once a fee shows as paid in Aptify: applicants pay on the MBA store through the link in their verified email. Payments from MISMO Money that clearly match are recorded on their own, a day behind. Anything unclear shows on the card as Payment in MISMO Money to Confirm, with Record It. Click the Payment or Comp box in In Progress to list everyone waiting to pay; Record Paid is in each fee’s box on their card, and asks for the date paid and the Aptify order number. Or Apply a Comp if one was due and was not applied.'],
       ['Record Exam Passed', 'for a new CMSP, once the pass shows in TopClass. Buying the exam opens it on its own (with a comp, the code in the Application Verified email makes it $0), so Exam Access Opened is only for access opened some other way.'],
-      ['Presented', 'ticks on Summit Awards once new CMSPs are presented on the Tuesday of a Summit.'],
-      ['Edit Details', 'on a person’s panel to fix a name or email; their certificate is made again with the change.'],
-      ['Withdraw', 'an application that will not go ahead, with a reason; no email is sent.']], '#e0a83c');
+      ['Presented', ': check it on Summit Awards once new CMSPs are presented on the Tuesday of a Summit.'],
+      ['Edit Details', 'on a person’s panel to fix a name or email. Their certificate is made again with the change.'],
+      ['Withdraw', 'an application that won’t go ahead, with a reason. No email is sent.']], '#e0a83c');
+    /* CN-604 (Perry, Dec 16, 2026): the Manual Review lines, as In Progress shows them in MISMO's Move */
+    var mrRows = [
+      ['Points', '3 activities not in MISMO\u2019s records', 'The records check found activities it couldn\u2019t match, or more than the records show.'],
+      ['Points', 'No records under their email', 'MISMO\u2019s records have nothing for their email, so every activity needs checking.'],
+      ['Points', 'Needed to reach 10 points', 'The activities not in the records are what get it to the points needed (10, 25, or 100, by program).'],
+      ['Points', 'Short of the points needed', 'It doesn\u2019t reach the points needed even with every activity counted.'],
+      ['Points', '2 activities older than 24 months', 'A renewal lists activity outside the 24-month window.'],
+      ['Points', 'More than 24 months can hold', 'A renewal claims more than 6 Summits, 24 webinars, or 2 years of one role.'],
+      ['Points', 'Same activity listed twice', 'Two entries for one activity.'],
+      ['Points', 'Points not checked yet', 'The nightly records check hasn\u2019t run on it yet.'],
+      ['Application', 'Boot Camp exam result', 'A new AMSP. Open the attached file and confirm a score of 75% or higher.'],
+      ['Application', 'Boot Camp exam result: none attached', 'A new AMSP with no file attached.'],
+      ['Application', 'Leadership Team reference', 'A new CMSP, once the reference form is in.'],
+      ['Application', 'Matched by name only', 'The person was matched to a record by name, not email.'],
+      ['Application', 'Several people with this name', 'More than one record has the name. Check it\u2019s a new person.'],
+      ['Application', 'No earlier certification found', 'Sent as a renewal, but there\u2019s no earlier certification on record.'],
+      ['Application', 'Activity not recognized', 'An activity the system doesn\u2019t know.'],
+      ['Fees', 'Says the fee is paid: check Aptify', 'They say they\u2019ve paid, but no payment is recorded.'],
+      ['Fees', 'Payment in MISMO Money to confirm', 'MISMO Money has a payment that may be theirs but isn\u2019t a clear match.'],
+      ['Fees', 'Member rate, but company not on the member list', 'They answered Yes to membership, and their company isn\u2019t matched.'],
+      ['Fees', 'Comp company from a shared email domain', 'Several member companies use their email domain, so the one with the most comps left was chosen. Use Apply a Comp if it should be another.'],
+      ['Fees', 'Asked for a comp, but company not matched', 'They asked to use a Champion comp, and their company isn\u2019t matched to a Champion member.']];
+    b = block('sec-manual', 'Manual Review', null, 'The Manual Review column in MISMO\u2019s Move lists what to check before you click Verify. When nothing needs checking, it says None.', null, '#e0a83c');
+    b.appendChild(h('div', { class: 'lwrap' }, h('table', { class: 'ltab' }, h('thead', null, h('tr', null, h('th', { text: 'Group' }), h('th', { text: 'Line' }), h('th', { text: 'When It Shows' }))),
+      h('tbody', null, mrRows.map(function (r) { return h('tr', null, h('td', { text: r[0] }), h('td', null, h('b', { text: r[1] })), h('td', { class: 'small', text: r[2] })); })))));
+    V.appendChild(b);
     list('sec-auto', 'What Runs on Its Own', 'The Individual certifications job runs a minute or two after every save and form submission.', [
-      ['Points Check and Verifying', 'every open application\u2019s points are checked against MISMO\u2019s records (the ones the points calculator reads). A renewal sent from ' + longDate((CFG.autoVerify || {}).from || '') + ' on is verified on its own when every activity is in those records and nothing is flagged; a Champion comp is applied if the company has one left, and they are renewed on the spot. Otherwise the verified email asks for the fee. A new CMSP\u2019s points are checked the same way, but you still verify it for the reference.'],
-      ['Payments', 'CMSP and AMSP fees are recorded from MISMO Money\u2019s Aptify payments, a day behind, when the name, amount and date clearly match one open application, and the next step follows. The emails that ask for a fee say it can take up to two business days to reach us.'],
-      ['Lapsed This Week', 'tags anyone on a program\u2019s Expired list who lapsed in the last 7 days; the list runs most recently lapsed first.'],
-      ['Emails to Staff', 'AMSP alerts go to certifications@mismo.org with a subject starting \u201cFor Vanessa:\u201d: new enrollments to verify, renewals that need a points check, lapses (the morning after), payments to confirm, fees unpaid 30 days after verifying, and a list of AMSPs expiring in the next 30 days on the first business day of each week. Each one\u2019s button opens the application here. A weekly digest of CMSP and AMSP enrollments and renewals goes to certifications@, Vanessa, Perry and Jonna.'],
-      ['Emails', 'go out right away: receipts, Application Verified, exam access, congratulations, Renewal Successful. Renewal reminders go at 9:00 AM Eastern, 60, 45, 30, 15 and 5 days before expiry and on the day, and stop once a renewal is submitted.'],
+      ['Points Check and Verifying', 'every open application\u2019s points are checked against MISMO\u2019s records (the ones the points calculator reads). A renewal sent from ' + longDate((CFG.autoVerify || {}).from || '') + ' on is verified on its own when every activity is in those records and nothing is flagged. A Champion comp is applied if the company has one left, and they are renewed on the spot. Otherwise the verified email asks for the fee. A new CMSP\u2019s points are checked the same way, but you still verify it for the reference.'],
+      ['Payments', 'CMSP and AMSP fees are recorded from MISMO Money\u2019s Aptify payments, a day behind, when the name, amount, and date clearly match one open application, and the next step follows. The emails that ask for a fee say it can take up to two business days to reach us.'],
+      ['Lapsed This Week', 'tags anyone on a program\u2019s Expired list who lapsed in the last seven days. The list runs most recently lapsed first.'],
+      ['Emails to Staff', 'AMSP alerts go to certifications@mismo.org with a subject starting \u201cFor Vanessa:\u201d: new enrollments to verify, renewals that need a points check, lapses (the morning after), payments to confirm, fees unpaid 30 days after verifying, and a list of AMSPs expiring in the next 30 days on the first business day of each week. Each one\u2019s button opens the application here. A weekly digest of CMSP and AMSP enrollments and renewals goes to certifications@mismo.org, Vanessa, Perry, and Jonna.'],
+      ['Emails', 'go out right away: receipts, Application Verified, exam access, congratulations, and Renewal Successful. Renewal reminders go out at 9:00 AM ET, 60, 45, 30, 15, and 5 days before expiry and on the day. They stop once a renewal is submitted.'],
       ['Certificates', 'are made in the current design when someone is certified or renewed, and every Download gives that design.'],
-      ['Certification dates', ': a new CMSP is dated the day they passed the exam; a new AMSP the day the last step was done; a renewal finished on time the day after the old one expires.'],
+      ['Certification Dates', ': A new CMSP is dated the day they passed the exam, and a new AMSP the day the last step was done. A renewal finished on time is dated the day after the old one expires.'],
       ['Lapsing', ': a certification that expires with no renewal submitted becomes Lapsed and leaves the public lists.'],
       ['The public lists', 'of current CMSPs and AMSPs on mismo.org update themselves.'],
-      ['Alerts', 'for new applications, references and lapses go to certifications@mismo.org.']], '#4fc79b');
+      ['Alerts', 'for new applications, references, and lapses go to certifications@mismo.org.']], '#4fc79b');
     list('sec-know', 'Good to Know', null, [
-      ['All', 'lists in progress first (highlighted), then current by soonest expiry (flagged inside 30 days; the same date goes by last name), then expired.'],
+      ['All', 'lists in progress first (highlighted), then current by soonest expiry (flagged inside 30 days, with matching dates by last name), then expired.'],
       ['Nobody leaves In Progress', 'until the email with their certificate has gone out.'],
-      ['Summit Awards', 'lists new CMSPs certified from the Friday before the last Summit through the Thursday before the next, 11:59 PM Eastern.'],
-      ['Test and Sample', 'tags mark test records and tour samples; they are never counted and never on the public lists.'],
-      ['Downloads', ': one certificate, several as a zip (tick them, then Download Selected), all of them, or a list for Excel, on every tab.']], '#e87ba4');
+      ['Summit Awards', 'lists new CMSPs certified from the Friday before the last Summit through the Thursday before the next, 11:59 PM ET.'],
+      ['Test and Sample', 'tags mark test records and tour samples. They’re never counted or shown on the public lists.'],
+      ['Downloads', ': one certificate, several as a zip (check them, then Download Selected), all of them, or a list for Excel, on every tab.']], '#e87ba4');
   }
   /* inside the CMS: report the real height, so a shorter tab leaves no empty space under it */
   function postHeight() { if (!EMBED) return; try { window.parent.postMessage({ embedHeight: Math.ceil(document.body.getBoundingClientRect().height), page: 'individual' }, location.origin); } catch (e) {} }
@@ -2347,12 +2463,13 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     if (RS.mount) RS.mount($('rs-account'));
     var s = RS.current ? RS.current() : null; me = s ? { email: s.email, name: s.name || s.email } : { email: '', name: 'Someone' };
     canWrite = !!(RS.canEdit && RS.canEdit(PROJECT));
-    return Promise.all([readFile('ind-config'), readFile('ind-members'), readColl('db-ind-people'), readColl('db-ind-cycles'), readColl('db-ind-templates'), readFile('db-ind-log').catch(function () { return null; }), readFile('ind-money-held').catch(function () { return null; })]);
+    return Promise.all([readFile('ind-config'), readFile('ind-members'), readColl('db-ind-people'), readColl('db-ind-cycles'), readColl('db-ind-templates'), readFile('db-ind-log').catch(function () { return null; }), readFile('ind-money-held').catch(function () { return null; }), readFile('ind-company-types').catch(function () { return null; })]);
   }).then(function (res) {
     CFG = res[0]; if (!CFG) throw new Error('data/ind-config.json is missing in cms-data.');
     MEMBERS = (res[1] && res[1].members) || []; window.__membersAsOf = res[1] && res[1].asOf;
     LOG = res[5] || { docs: {}, inbox: {} }; LOG.docs = LOG.docs || {}; LOG.inbox = LOG.inbox || {};
     HELD = (res[6] && res[6].items) || [];
+    TYPEDATA = res[7] || null;
     if (!canWrite) $('note').appendChild(h('div', { class: 'banner' }, h('b', { text: 'View only. ' }), 'Making changes needs Edit access to the Certification Management System.'));
     render();
     var wantTour = null; try { wantTour = new URLSearchParams(location.search).get('tour'); } catch (e) {}
