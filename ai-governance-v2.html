@@ -244,8 +244,8 @@ else (RS.requireSignIn ? RS.requireSignIn({ toolName: "AI Governance Submission 
   if (window.DocView) window.DocView.init({ load: loadDoc, docs: function(){ return (st.docs || []).map(function(d){ return { id: d.id, name: d.name, aka: d.aka, received: d.received !== false, stored: !!KEPT[d.id] }; }); } });
   document.title = st.prod.org + " · AI Governance Submission (Version 2)";
   $("bandnote").textContent = (st.runThrough ? st.runThrough + " " : "") + bandText();
-  if (PORTAL) $("bandnote").textContent = "From " + st.prod.org + "\u2019s own portal" + (PORTAL.submittedAt ? ", sent to MISMO " + new Date(PORTAL.submittedAt).toLocaleDateString() : PORTAL.savedAt ? ", not sent to MISMO yet (last saved " + new Date(PORTAL.savedAt).toLocaleDateString() + ")" : "") + ". " + bandText();
-  window.AIG2.start(st, { mode: "live", me: me, readOnly: true, readOnlyAssessor: !canWrite, save: save, openDoc: openDoc,
+  if (PORTAL) $("bandnote").textContent = "From " + st.prod.org + "\u2019s own portal" + (PORTAL.submittedAt ? ", sent to MISMO " + new Date(PORTAL.submittedAt).toLocaleDateString() : PORTAL.savedAt ? ", not sent to MISMO yet (last saved " + new Date(PORTAL.savedAt).toLocaleDateString() + ")" : "") + ". " + (FIRM && !PORTAL.submittedAt ? "Its work so far, read only: you can record your decisions once the company sends it to MISMO." : bandText());
+  window.AIG2.start(st, { mode: "live", me: me, readOnly: true, readOnlyAssessor: !canWrite || !!(FIRM && PORTAL && !PORTAL.submittedAt), save: save, openDoc: openDoc,
     openFile: PORTAL ? function(name){ window.open(spLink(PORTAL.folder + "/" + name), "_blank", "noopener"); } : null });
 }).catch(function(e){ if (e && (e.code === "NO_ACCESS" || e.code === "SIGNED_OUT")) return; fail("The submission could not be loaded. " + String((e && e.message) || e)); });
 })();
