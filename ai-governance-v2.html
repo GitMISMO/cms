@@ -75,7 +75,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                                       SharePoint folder (data/db-questionnaire-links.json gives the folder)
    An assessor firm (Assessor Portal key as-falcon, as-actualize, as-vianteye or as-trex) never gets the cms key. Its person
    opens this page with the firm's own key and reads only the version 2 submissions MISMO has shared with that firm
-   (sharedWith on the submission), which the cms-data job aigov-firms.js copies to engagements/aigov2/ in the firm's
+   (sharedWith on the submission), and the portals sent to MISMO by companies assigned to that firm (Dec 17, 2026;
+   engagements/aigov2/db-aigov2-portals.json), which the cms-data job aigov-firms.js copies to engagements/aigov2/ in the firm's
    own private repository (the files stay in engagements/aigov/, shared with version 1). The firm's decisions save to
    notify/assessment/aigov2-ratings.json there, and the same job carries them back into db-aigov2-ratings.
    MISMO staff can see exactly what a firm sees with ?as=actualize (or falcon, vianteye, trex).
@@ -209,10 +210,20 @@ else (RS.requireSignIn ? RS.requireSignIn({ toolName: "AI Governance Submission 
   canWrite = !!(RS.canEdit && RS.canEdit(PROJECT));
   return Promise.all([readColl("db-aigov2-submissions"), readColl("db-aigov2-ratings"),
     FIRM ? readColl(MINE).catch(function(){ return { docs: {} }; }) : Promise.resolve({ docs: {} }),
-    readColl("db-aigov-received").catch(function(){ return { docs: {} }; })]);
+    readColl("db-aigov-received").catch(function(){ return { docs: {} }; }),
+    FIRM ? readColl("db-aigov2-portals").catch(function(){ return { docs: {} }; }) : Promise.resolve({ docs: {} })]);
 }).then(function(res){
   if (!res) return;
   var subs = res[0].docs, rates = res[1].docs;
+  /* A firm also sees the portals sent to MISMO by the companies it is assigned to, as each company sent it (Dec 17, 2026). */
+  Object.keys(res[4].docs || {}).forEach(function(rw){
+    var w = res[4].docs[rw];
+    if (subs[rw] || !w || !w.draft || w.draft.v !== 1) return;
+    var d = JSON.parse(JSON.stringify(w.draft)); d.ucs = d.ucs || []; d.docs = (d.docs || []).filter(function(x){ return x.file; }); d.prod = d.prod || {};
+    if (!d.prod.org && w.org) d.prod.org = w.org;
+    subs[rw] = d;
+    if (String(rw) === String(ROW)) PORTAL = { draft: d, savedAt: w.savedAt || null, submittedAt: w.submittedAt || null, folder: w.folder || "" };
+  });
   /* The firm's own saves that have not been carried back yet: the newer of each decision wins. */
   Object.keys(res[2].docs || {}).forEach(function(rw){ rates[rw] = lay(rates[rw] || { row: +rw, rate: {}, signoff: {} }, res[2].docs[rw] || {}); });
   var asq = FIRM && /[?&]as=/.test(location.search) ? "&as=" + FIRM.slice(3) : "";
