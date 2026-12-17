@@ -73,17 +73,17 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
      data/db-portal-<row>.json        (Dec 11, 2026) the company's own work in its live portal (/portal/ai-governance-v2/?p=),
                                       read when the row has no loaded submission; its files open from the company's
                                       SharePoint folder (data/db-questionnaire-links.json gives the folder)
-   An assessor firm (Assessor Portal key as-falcon, as-actualize or as-vianteye) never gets the cms key. Its person
+   An assessor firm (Assessor Portal key as-falcon, as-actualize, as-vianteye or as-trex) never gets the cms key. Its person
    opens this page with the firm's own key and reads only the version 2 submissions MISMO has shared with that firm
    (sharedWith on the submission), which the cms-data job aigov-firms.js copies to engagements/aigov2/ in the firm's
    own private repository (the files stay in engagements/aigov/, shared with version 1). The firm's decisions save to
    notify/assessment/aigov2-ratings.json there, and the same job carries them back into db-aigov2-ratings.
-   MISMO staff can see exactly what a firm sees with ?as=actualize (or falcon, vianteye).
+   MISMO staff can see exactly what a firm sees with ?as=actualize (or falcon, vianteye, trex).
    Nothing on this page sends an email. */
 (function(){
 "use strict";
 var RS = window.ResourcesSession, RELAY = "https://rgvdi67cg27o5kcmiytcqbqnrm0hmztx.lambda-url.us-east-1.on.aws", PROJECT = "cms", COLL = {}, ROW = null, me = null, canWrite = false;
-var FIRM = null, FIRMS = { "as-falcon": "Falcon", "as-actualize": "Actualize", "as-vianteye": "Viant Eye" }, MINE = "aigov2-ratings-mine";
+var FIRM = null, FIRMS = { "as-falcon": "Falcon", "as-actualize": "Actualize", "as-vianteye": "Viant Eye", "as-trex": "TReX" }, MINE = "aigov2-ratings-mine";
 function editNeed(){ return FIRM ? "Edit access to your firm\u2019s Assessor Portal" : "Edit access to the Certification Management System"; }
 function $(id){ return document.getElementById(id); }
 function call(method, path, body){

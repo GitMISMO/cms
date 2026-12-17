@@ -20,7 +20,7 @@
     data/db-aigov-submissions.json  the submission, one doc per cycle row (read only here)
     data/db-aigov-ratings.json      the assessor's ratings and notes, one doc per cycle row (read and written)
   Rating needs Edit access to the CMS in People & Access. With View access the page is read only.
-  An assessor firm (Assessor Portal key as-falcon, as-actualize or as-vianteye) never gets the cms key. Its
+  An assessor firm (Assessor Portal key as-falcon, as-actualize, as-vianteye or as-trex) never gets the cms key. Its
   person opens the same page with the firm's own key and reads only the submissions MISMO has shared with
   that firm, which the cms-data job aigov-firms.js copies to engagements/aigov/ in the firm's own private
   repository (same collection names, cut down to the shared rows). The firm's levels and notes save to
@@ -529,7 +529,7 @@ function guessArea(name){
 /* ---------- state ---------- */
 var KEY = "", S = null, REC = null, ROW = null, canWrite = false, me = null;
 /* An assessor firm's own key, when the person signed in is from a firm rather than MISMO (2 Dec 2026). */
-var FIRM = null, FIRMS = { "as-falcon": "Falcon", "as-actualize": "Actualize", "as-vianteye": "Viant Eye" };
+var FIRM = null, FIRMS = { "as-falcon": "Falcon", "as-actualize": "Actualize", "as-vianteye": "Viant Eye", "as-trex": "TReX" };
 function editNeed(){ return FIRM ? "Edit access to your firm's Assessor Portal" : "Edit access to the CMS"; }
 function load(){ return S; }
 function save(){ if (S && S.view === "assessor" && canWrite) saveRatings(); }
