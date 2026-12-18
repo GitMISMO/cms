@@ -5513,7 +5513,15 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         if (tdPaused(f) && kind === "booking") { toast(f.program + " is paused, so only payment and agreement reminders go to its companies for now.", "warn"); return; }
         if (kind === "payment" && appInv[row] === undefined) {
             /* the invoice PDF kept on the certification is read first */
-            Promise.resolve(db.collection(appInvColl(row)).doc("pdf").get()).then((function(d) { appInv[row] = d && d.exists ? d.data() : null; tdRemind(row, kind); }), (function() { appInv[row] = null; tdRemind(row, kind); }));
+            /* A renewal's invoice PDF dropped on the Renewals page is kept on the renewal (renewal-invoice-...), not the
+               certification, so it is looked for there too before the PDF is asked for again (18 Dec 2026). */
+            var tdGotApp = function(d) {
+                var got = d && d.exists ? d.data() : null;
+                if (got || String(f.kind || "") !== "renewal") { appInv[row] = got; tdRemind(row, kind); return; }
+                var rk = certKey(f);
+                loadInvoice(rk, (function(r) { appInv[row] = r && r.data ? Object.assign({}, r, { coll: invColl(rk) }) : null; tdRemind(row, kind); }));
+            };
+            Promise.resolve(db.collection(appInvColl(row)).doc("pdf").get()).then(tdGotApp, (function() { tdGotApp(null); }));
             return;
         }
         if (kind === "payment" && !appInv[row]) {
@@ -5547,7 +5555,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         if (!window.confirm(msg)) return;
         var at = (new Date).toISOString(), who = me && me.name || "someone";
         var body = { row: f.row, org: f.org, program: f.program, product: f.product || null, kind: kind, state: st, days: days, to: [ email ], toName: d.name || null, at: at, by: who };
-        if (kind === "payment") { body.orderId = orderId; body.amount = i.amount != null ? i.amount : null; body.invoicedOn = i.invoicedOn || null; body.pdfCollection = appInvColl(f.row); body.pdfName = rec && rec.name || "invoice.pdf"; }
+        if (kind === "payment") { body.orderId = orderId; body.amount = i.amount != null ? i.amount : null; body.invoicedOn = i.invoicedOn || null; body.pdfCollection = rec && rec.coll || appInvColl(f.row); body.pdfName = rec && rec.name || "invoice.pdf"; }
         var id = String(f.row).replace(/[^0-9A-Za-z]/g, "m") + "-" + kind + "-" + at.replace(/[^0-9]/g, "").slice(0, 14);
         tdRems[id] = body;
         Promise.resolve(db.doc("company-reminders/" + id).set(body)).catch(onWriteRefused);
