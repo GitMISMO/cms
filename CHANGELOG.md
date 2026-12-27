@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 27:** Help brought up to date: approving by email reply, the morning Member 360 refresh for CMSP and AMSP pricing and comps, company logos, and Leadership HQ's name.
 - **Dec 18:** Send a Payment Reminder on a renewal uses the invoice PDF already dropped on that renewal (Renewals page) instead of asking for it again, and attaches it to the reminder.
 - **Dec 17:** AI Governance version 2, for an outside assessor firm: it also opens the companies assigned to it straight from their own portals, read only until the company sends it (with a line saying so), and records decisions once sent.
 - **Dec 17:** A new assessor firm, TReX, assesses AI Governance: it is in the Assessor dropdown, the assessor lists and View As, and its person opens the AI Governance assessor view with the firm's own Assessor Portal key (as-trex), seeing only the submissions MISMO has shared with it. New AI Governance applications are assigned to TReX when they come in (the record can still be changed). When a company assigned to an outside firm sends its AI Governance portal, the firm can open it in the version 2 assessor view as the company sent it (no submission has to be loaded by hand) and is emailed a link straight to it, with the VP copied.
