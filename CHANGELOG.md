@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 27:** Help: Application Agreements are checked in DocuSign four times each weekday (7:35, 10:05, 2:05 and 4:50 Eastern), not three; the early check has run since Dec 18.
 - **Dec 27:** Help brought up to date: approving by email reply, the morning Member 360 refresh for CMSP and AMSP pricing and comps, company logos, and Leadership HQ's name.
 - **Dec 18:** Send a Payment Reminder on a renewal uses the invoice PDF already dropped on that renewal (Renewals page) instead of asking for it again, and attaches it to the reminder.
 - **Dec 17:** AI Governance version 2, for an outside assessor firm: it also opens the companies assigned to it straight from their own portals, read only until the company sends it (with a line saying so), and records decisions once sent.
