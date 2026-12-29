@@ -18068,7 +18068,10 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                 kind: "In Progress",
                 rank: 1.5,
                 title: f.org + (f.product ? " · " + f.product : ""),
-                sub: f.program + " · " + stateLabelOf(f) + (f.addedByHand ? " · applied " + (f.age || 0) + " days ago" : ""),
+                /* Dec 29, 2026: read when shown, not when the list is built at load (before the stage moves are in), so it no
+                   longer reads Renewal Prep for a round since certified; a finished round drops off In Progress. */
+                get sub() { return f.program + " · " + stateLabelOf(f) + (f.addedByHand ? " · applied " + (f.age || 0) + " days ago" : ""); },
+                hide: function() { return [ "Certified", "Canceled", "NotCertified", "ApplicationExpired" ].indexOf(currentState(f)) >= 0; },
                 hay: [ f.org, f.product || "", f.program ].join(" ").toLowerCase(),
                 go: function() {
                     showView("queue");
@@ -18181,6 +18184,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         var ORDER = [ "Sections", "Certifications", "In Progress", "Organizations", "CMSP & AMSP People", "Programs", "Assessors" ];
         var hits = [], sel = -1;
         function score(item, q) {
+            if (item.hide && item.hide()) return -1;
             var at = item.hay.indexOf(q);
             if (at === -1) return -1;
             var startsWord = at === 0 || /[\s·.,\-]/.test(item.hay.charAt(at - 1));
