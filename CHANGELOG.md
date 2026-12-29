@@ -5,6 +5,7 @@ Earlier changes are in the repository's commit history.
 
 ## December 2026
 
+- **Dec 29:** Search: a certification under In Progress shows the stage it is at now (it could show the stage it was at when the page opened, such as Renewal Prep for a renewal since certified), and a round that has finished no longer appears under In Progress.
 - **Dec 29:** Account History: a renewal or first certification run in the CMS shows its dated steps (each stage move, who made it, and the day it was certified) instead of "No dated steps were recorded for this round", and counts toward the typical days from opening to certified.
 - **Dec 27:** Help: Application Agreements are checked in DocuSign four times each weekday (7:35, 10:05, 2:05 and 4:50 Eastern), not three; the early check has run since Dec 18.
 - **Dec 27:** Help brought up to date: approving by email reply, the morning Member 360 refresh for CMSP and AMSP pricing and comps, company logos, and Leadership HQ's name.
