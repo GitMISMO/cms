@@ -13503,10 +13503,28 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         (D.inFlight || []).forEach((function(f) {
             openRows[f.row] = true;
         }));
+        /* Dec 29, 2026: a round run in this system records its steps in the activity log, not as MACTS milestones, so
+           its Account History read "No dated steps were recorded" and it was left out of the typical days. Its stage moves
+           stand in (with who made each), closed by the day it was certified. */
+        function stepsFromLog(row, completedOn) {
+            var day = function(at) {
+                try { return new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" }); } catch (e) { return String(at).slice(0, 10); }
+            };
+            var out = (activity || []).filter((function(x) {
+                return x && x.kind === "move" && x.to && x.at && String(x.row) === String(row);
+            })).sort((function(a, b) {
+                return String(a.at) < String(b.at) ? -1 : 1;
+            })).map((function(x) {
+                return { on: day(x.at), at: String(x.at), code: "", label: titleOfState(x.to), by: x.by || "" };
+            }));
+            if (out.length && completedOn && !out.some((function(m) { return m.label === titleOfState("Certified"); }))) out.push({ on: String(completedOn).slice(0, 10), at: String(completedOn).slice(0, 10) + "T23:59:59Z", code: "completion" });
+            return out;
+        }
         var rounds = hist.map((function(hh) {
             var ms = (byRowMs[hh.row] || []).slice().sort((function(a, b) {
                 return a.on < b.on ? -1 : 1;
             }));
+            if (!ms.length) ms = stepsFromLog(hh.row, hh.completedOn);
             var opened = ms.length ? ms[0].on : null;
             var done = hh.completedOn;
             return {
@@ -13565,10 +13583,11 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
                 if (so_far != null && so_far > typical * 1.5) bits.push("their usual is " + typical);
             }
             return '<div class="ah' + (open ? " open-round" : "") + '" data-round="' + i + '">' + '<button class="ah-head" type="button">' + '<svg class="ah-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m9 5 7 7-7 7"/></svg>' + '<span class="ah-name">' + esc(cycleTitle(r.h)) + "</span>" + '<span class="ah-meta">' + esc(bits.join(" · ")) + "</span>" + "</button>" + '<div class="ah-body">' + (r.ms.length ? '<div class="tl">' + r.ms.slice().sort((function(a, b) {
+                if (a.at && b.at) return a.at < b.at ? -1 : a.at > b.at ? 1 : 0;
                 var ai = STEP_ORDER.indexOf(a.code), bi = STEP_ORDER.indexOf(b.code);
                 return a.on !== b.on ? a.on < b.on ? -1 : 1 : ai - bi;
             })).map((function(m) {
-                return '<div class="tlrow' + (m.code === "completion" ? " done" : "") + '">' + '<span class="tld">' + fmt(m.on) + "</span>" + '<span class="tlw"><b>' + esc(MILESTONE_LABEL[m.code] || m.code) + "</b></span></div>";
+                return '<div class="tlrow' + (m.code === "completion" ? " done" : "") + '">' + '<span class="tld">' + fmt(m.on) + "</span>" + '<span class="tlw"><b>' + esc(MILESTONE_LABEL[m.code] || m.label || m.code) + "</b>" + (m.by ? " · " + esc(m.by) : "") + "</span></div>";
             })).join("") + "</div>" : '<div class="qwhy">No dated steps were recorded for this round.</div>') + "</div></div>";
         })).join("");
         return out + "</div>";
